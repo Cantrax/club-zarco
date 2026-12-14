@@ -1,0 +1,9 @@
+{
+  "name": "club-zarco-servidor",
+  "private": true,
+  "type": "module",
+  "description": "Programa que GitHub ejecuta solo: manda los avisos al móvil de la app del Club Zarco.",
+  "dependencies": {
+    "firebase-admin": "12.7.0"
+  }
+}

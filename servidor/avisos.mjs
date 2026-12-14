@@ -1,0 +1,128 @@
+// Avisos al móvil del Club Zarco. GitHub lo ejecuta cada 15 minutos (.github/workflows/avisos.yml), gratis.
+// Mira qué ha pasado desde la última vez y avisa a los dispositivos de cada persona (Firebase Cloud Messaging):
+//   · plan nuevo o cambiado → a todos (menos a quien lo ha editado)
+//   · mensajes privados → a quien los recibe (monitor, padre o alumno)
+//   · mensajes en los grupos de familias → a los padres del grupo y al monitor que lo creó
+//   · solicitudes de código de monitor → al administrador
+//   · la tarde antes del plan (de 18:00 a 22:00) → a los padres que aún no han dicho si su hijo va
+// Apunta por dónde va en sistema/avisos. Con --prueba no manda ni apunta nada: solo dice qué mandaría.
+import { readFileSync } from 'node:fs';
+import { initializeApp, cert } from 'firebase-admin/app';
+import { getFirestore, Timestamp, FieldPath, FieldValue } from 'firebase-admin/firestore';
+import { getMessaging } from 'firebase-admin/messaging';
+
+const ADMIN_UID = 'kJvLaC0dsSfgyCa27Hy0o5ID8zK2';
+const PRUEBA = process.argv.includes('--prueba');
+
+const clave = process.env.FIREBASE_SA || (process.env.FIREBASE_SA_ARCHIVO && readFileSync(process.env.FIREBASE_SA_ARCHIVO, 'utf8'));
+if (!clave) { console.error('Falta la clave de Firebase: el secreto FIREBASE_SA en GitHub (o FIREBASE_SA_ARCHIVO en tu ordenador). Mira LEEME.md.'); process.exit(1); }
+const app = initializeApp({ credential: cert(JSON.parse(clave)) });
+const db = getFirestore(app), messaging = getMessaging(app);
+
+const estadoRef = db.doc('sistema/avisos');
+const estado = (await estadoRef.get()).data() || {};
+const ahora = Timestamp.now();
+const desde = estado.ultima || Timestamp.fromMillis(Date.now() - 20 * 60000);
+const nuevoEstado = { ultima: ahora };
+const avisos = [];   // { uid, titulo, cuerpo, tag }
+
+const corto = (t, n = 140) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
+const usuarios = Object.fromEntries((await db.collection('usuarios').get()).docs.map(d => [d.id, d.data()]));
+const activo = uid => usuarios[uid] && !usuarios[uid].bloqueado;
+const enRango = (col, campo) => col.where(campo, '>', desde).where(campo, '<=', ahora);
+const mensajesNuevos = async ref => (await enRango(ref.collection('mensajes'), 'creado').orderBy('creado').get()).docs.map(d => d.data());
+
+// Hora de España
+const partes = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' })
+  .formatToParts(new Date()).map(p => [p.type, p.value]));
+const hoy = `${partes.year}-${partes.month}-${partes.day}`, hora = +partes.hour;
+const mañana = new Date(Date.UTC(+partes.year, +partes.month - 1, +partes.day + 1)).toISOString().slice(0, 10);
+const diaTxt = f => new Date(f + 'T12:00:00Z').toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+
+// 1. Plan nuevo o cambiado
+const plan = (await db.doc('planes/viernes').get()).data();
+if (plan) {
+  if (plan.editado && plan.editado.toMillis() > desde.toMillis() && plan.editado.toMillis() <= ahora.toMillis()) {
+    const nuevo = plan.fecha !== estado.planFecha;
+    const cuerpo = corto(`${plan.titulo || 'Plan'} · ${diaTxt(plan.fecha)}${plan.quedada ? `, a las ${plan.quedada}` : ''}${plan.lugar ? ` en ${plan.lugar}` : ''}`);
+    for (const uid of Object.keys(usuarios)) if (activo(uid) && uid !== plan.editadoPor)
+      avisos.push({ uid, titulo: nuevo ? '📅 Nuevo plan del viernes' : '✏️ Cambios en el plan', cuerpo, tag: 'plan' });
+  }
+  nuevoEstado.planFecha = plan.fecha;
+}
+
+// 2. Mensajes privados
+for (const d of (await enRango(db.collection('privados'), 'actualizado').get()).docs) {
+  const c = d.data(), porDestino = {};
+  for (const m of await mensajesNuevos(d.ref)) {
+    const para = m.autor === c.monitor ? c.persona : c.monitor;
+    if (para && para !== m.autor) (porDestino[para] ||= []).push(m);
+  }
+  for (const [uid, ms] of Object.entries(porDestino)) if (activo(uid)) {
+    const ult = ms.at(-1);
+    avisos.push({ uid, titulo: `✉️ ${ult.nombre || 'Mensaje privado'}`, cuerpo: corto(ms.length > 1 ? `${ms.length} mensajes nuevos. ${ult.texto}` : ult.texto), tag: `priv-${d.id}` });
+  }
+}
+
+// 3. Mensajes en los grupos de familias
+for (const d of (await enRango(db.collection('chats'), 'actualizado').get()).docs) {
+  const c = d.data(), ms = await mensajesNuevos(d.ref);
+  if (!ms.length) continue;
+  const gente = new Set((await d.ref.collection('miembros').get()).docs.map(x => x.id));
+  if (c.creador) gente.add(c.creador);
+  for (const uid of gente) {
+    const suyos = ms.filter(m => m.autor !== uid);
+    if (!suyos.length || !activo(uid)) continue;
+    const ult = suyos.at(-1);
+    avisos.push({ uid, titulo: `💬 ${c.nombre || 'Grupo'}`, cuerpo: corto(`${suyos.length > 1 ? `${suyos.length} mensajes nuevos. ` : ''}${ult.nombre}: ${ult.texto}`), tag: `chat-${d.id}` });
+  }
+}
+
+// 4. Solicitudes de código de monitor (al administrador)
+for (const d of (await enRango(db.collection('solicitudesMonitor'), 'creado').get()).docs)
+  avisos.push({ uid: ADMIN_UID, titulo: '🙋 Nueva solicitud de código de monitor', cuerpo: corto(`${d.get('nombre') || 'Alguien'} pide un código. Créalo en Solicitudes.`), tag: `sol-${d.id}` });
+
+// 5. La tarde antes del plan: a los padres que no han dicho si su hijo va (una vez, de 18:00 a 22:00)
+if (plan && plan.fecha === mañana && hora >= 18 && hora < 22 && estado.recordatorio !== hoy) {
+  const respondidos = new Set((await db.collection(`asistencia/${plan.fecha}/respuestas`).get()).docs.map(d => d.id));
+  for (const [uid, u] of Object.entries(usuarios)) {
+    if (u.rol !== 'padre' || !activo(uid)) continue;
+    const hijos = u.hijos || [], faltan = hijos.filter((h, i) => !respondidos.has((u.hijosClaves || [])[i]));
+    const nombres = faltan.map(h => (h.nombre || '').split(' ')[0]);
+    const lista = nombres.length > 1 ? `${nombres.slice(0, -1).join(', ')} y ${nombres.at(-1)}` : nombres[0];
+    if (!hijos.length) avisos.push({ uid, titulo: '⏰ Mañana hay plan', cuerpo: corto(`«${plan.titulo}». Elige a tus hijos en la app y marca si van.`), tag: 'recordatorio' });
+    else if (faltan.length) avisos.push({ uid, titulo: '⏰ Mañana hay plan', cuerpo: corto(`Aún no has dicho si ${lista} ${faltan.length > 1 ? 'van' : 'va'} a «${plan.titulo}». Márcalo en la app.`), tag: 'recordatorio' });
+  }
+  nuevoEstado.recordatorio = hoy;
+}
+
+// Mandar: solo a quien tiene algún dispositivo con los avisos activados
+const dispositivos = {};
+for (const d of (await db.collection('push').get()).docs) {
+  const tokens = Object.keys(d.get('tokens') || {});
+  if (tokens.length) dispositivos[d.id] = tokens;
+}
+let enviados = 0, fallidos = 0;
+const porUsuario = {};
+for (const a of avisos) if (dispositivos[a.uid]) (porUsuario[a.uid] ||= []).push(a);
+for (const [uid, lista] of Object.entries(porUsuario)) {
+  for (const a of lista.slice(0, 10)) {   // como mucho 10 avisos por persona cada vez
+    if (PRUEBA) { console.log(`[prueba] ${usuarios[uid]?.nombre || uid}: ${a.titulo} — ${a.cuerpo}`); continue; }
+    const r = await messaging.sendEachForMulticast({
+      tokens: dispositivos[uid],
+      data: { titulo: a.titulo, cuerpo: a.cuerpo, tag: a.tag, url: './' },
+      webpush: { headers: { TTL: '86400', Urgency: 'high' } },
+    });
+    enviados += r.successCount; fallidos += r.failureCount;
+    // Dispositivos que ya no existen (app borrada, avisos bloqueados…): se quitan
+    const caducados = r.responses.map((x, i) => !x.success && ['messaging/registration-token-not-registered', 'messaging/invalid-registration-token', 'messaging/invalid-argument'].includes(x.error?.code) ? dispositivos[uid][i] : null).filter(Boolean);
+    if (caducados.length) {
+      await db.doc(`push/${uid}`).update(...caducados.flatMap(t => [new FieldPath('tokens', t), FieldValue.delete()]));
+      dispositivos[uid] = dispositivos[uid].filter(t => !caducados.includes(t));
+      if (!dispositivos[uid].length) break;
+    }
+  }
+}
+
+if (!PRUEBA) await estadoRef.set(nuevoEstado, { merge: true });
+console.log(`Avisos: ${avisos.length} pendientes, ${enviados} entregados, ${fallidos} fallidos (desde ${desde.toDate().toISOString()}).`);

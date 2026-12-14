@@ -1,0 +1,171 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function dentro() { return request.auth != null; }
+    // La única cuenta de administrador: la del dueño de la app. Si cambia, cámbiala también en config.js (adminUid).
+    function esAdmin() { return dentro() && request.auth.uid == 'kJvLaC0dsSfgyCa27Hy0o5ID8zK2'; }
+    function yo() { return get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data; }
+    function miRol() { return yo().rol; }
+    // Cuenta no bloqueada por el administrador.
+    function activo() { return esAdmin() || (dentro() && yo().get('bloqueado', false) == false); }
+    function esMonitor() { return esAdmin() || (dentro() && miRol() == 'monitor' && activo()); }
+    function nuevo() { return request.resource.data; }
+    // Un mensaje válido: lo firma quien lo manda, con su rol real, texto de 1 a 1000 caracteres y hora del servidor.
+    function mensajeValido() {
+      return nuevo().keys().hasOnly(['autor', 'nombre', 'rol', 'texto', 'creado'])
+        && nuevo().autor == request.auth.uid
+        && nuevo().rol == miRol()
+        && nuevo().nombre is string && nuevo().nombre.size() <= 80
+        && nuevo().texto is string && nuevo().texto.size() > 0 && nuevo().texto.size() <= 1000
+        && nuevo().creado == request.time;
+    }
+
+    // Cada usuario lee y escribe su propio perfil; el administrador, todos.
+    // Para ser monitor hace falta un código de un solo uso de la colección codigoMonitor, que se gasta en la misma operación.
+    // Los padres tienen que dar un teléfono y al menos un hijo (hijos: nombres; hijosClaves: "nombre.apellido" de cada uno).
+    // Los alumnos guardan su clave "nombre.apellido": así la asistencia de un niño es la misma la marque él o su padre.
+    match /usuarios/{uid} {
+      // Los monitores ven los perfiles para poder escribir por privado a padres y alumnos.
+      allow get: if dentro() && (request.auth.uid == uid || esMonitor());
+      allow list: if esMonitor();
+      allow delete: if dentro() && (request.auth.uid == uid || esAdmin());
+      allow create: if dentro() && request.auth.uid == uid
+        && nuevo().keys().hasOnly(['rol', 'nombre', 'correo', 'usuario', 'clave', 'telefono', 'hijos', 'hijosClaves', 'chats', 'creado', 'codigoMonitor'])
+        && (!('telefono' in nuevo()) || (nuevo().telefono is string && nuevo().telefono.size() <= 20))
+        && nuevo().nombre is string && nuevo().nombre.size() > 1 && nuevo().nombre.size() <= 80
+        && nuevo().chats == []
+        && (nuevo().rol == 'alumno' || esAdmin()
+            || (nuevo().rol == 'padre' && nuevo().telefono is string && nuevo().telefono.size() >= 9 && (!('hijos' in nuevo()) || hijosValidos()))
+            || (nuevo().rol == 'monitor' && nuevo().codigoMonitor is string
+                && get(/databases/$(database)/documents/codigoMonitor/$(nuevo().codigoMonitor)).data.get('usadoPor', null) == null
+                && getAfter(/databases/$(database)/documents/codigoMonitor/$(nuevo().codigoMonitor)).data.usadoPor == request.auth.uid));
+      // El usuario solo cambia su lista de chats; el administrador puede cambiar rol, nombre y bloqueo.
+      function hijosValidos() {
+        return nuevo().hijos is list && nuevo().hijos.size() >= 0 && nuevo().hijos.size() <= 8
+          && nuevo().hijosClaves is list && nuevo().hijosClaves.size() == nuevo().hijos.size();
+      }
+      // El usuario cambia sus chats, su teléfono y sus hijos; un alumno puede poner su clave una vez si no la tenía.
+      allow update: if (dentro() && request.auth.uid == uid
+          && nuevo().diff(resource.data).affectedKeys().hasOnly(['chats', 'telefono', 'hijos', 'hijosClaves', 'clave'])
+          && (!('hijos' in nuevo()) || hijosValidos())
+          && (!('clave' in resource.data) || nuevo().clave == resource.data.clave))
+        || (esAdmin() && nuevo().diff(resource.data).affectedKeys().hasOnly(['rol', 'nombre', 'bloqueado'])
+            && nuevo().rol in ['monitor', 'padre', 'alumno']);
+    }
+
+    // Códigos de un solo uso para crear cuentas de monitor: solo los ve y gestiona el administrador.
+    // Quien se registra con uno lo marca como usado en la misma operación en que crea su perfil.
+    // Dispositivos donde cada persona quiere recibir avisos (los lee el programa de avisos con permisos de administrador).
+    match /push/{uid} {
+      allow read, delete: if dentro() && request.auth.uid == uid;
+      allow create, update: if dentro() && request.auth.uid == uid
+        && nuevo().keys().hasOnly(['tokens', 'actualizado']) && nuevo().tokens is map && nuevo().tokens.size() <= 10;
+    }
+    // Estado del programa de avisos: nadie desde la app.
+    match /sistema/{doc} { allow read, write: if false; }
+
+    // Lista de alumnos del club (nombre de cada uno), para que los padres elijan a sus hijos.
+    match /alumnos/{clave} {
+      function yoDespues() { return getAfter(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data; }
+      allow read: if dentro() && activo();
+      allow create, update: if nuevo().keys().hasOnly(['nombre', 'uid'])
+        && nuevo().nombre is string && nuevo().nombre.size() > 1 && nuevo().nombre.size() <= 80
+        && (esMonitor() || (dentro() && nuevo().uid == request.auth.uid
+            && yoDespues().rol == 'alumno' && yoDespues().get('clave', '') == clave));
+      allow delete: if esAdmin();
+    }
+
+    match /codigoMonitor/{codigo} {
+      allow read, write: if esAdmin();
+      allow update: if dentro() && resource.data.get('usadoPor', null) == null
+        && nuevo().diff(resource.data).affectedKeys().hasOnly(['usadoPor', 'usado'])
+        && nuevo().usadoPor == request.auth.uid && nuevo().usado == request.time
+        && getAfter(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.codigoMonitor == codigo;
+    }
+
+    // Asistencia al plan de cada viernes: asistencia/{fecha del plan}/respuestas/{clave del niño}.
+    // La marca el propio alumno, cualquiera de sus padres o un monitor; la última respuesta es la que vale.
+    match /asistencia/{fecha}/respuestas/{clave} {
+      // El alumno solo ve su respuesta; la marcan sus padres (o un monitor).
+      function esPadreDe() { return dentro() && activo() && clave in yo().get('hijosClaves', []); }
+      function esEl() { return dentro() && activo() && yo().get('clave', '') == clave; }
+      allow get: if esMonitor() || esPadreDe() || esEl();
+      allow list: if esMonitor();
+      allow write: if (esMonitor() || esPadreDe())
+        && nuevo().keys().hasOnly(['nombre', 'va', 'por', 'porNombre', 'porRol', 'actualizado'])
+        && nuevo().va is bool && nuevo().por == request.auth.uid && nuevo().porRol == miRol()
+        && nuevo().nombre is string && nuevo().nombre.size() <= 80 && nuevo().actualizado == request.time;
+    }
+
+    // Solicitudes de código de monitor: cualquiera puede mandar una (aún no tiene cuenta); solo el administrador las ve.
+    match /solicitudesMonitor/{id} {
+      allow create: if nuevo().keys().hasOnly(['nombre', 'correo', 'telefono', 'mensaje', 'creado', 'estado'])
+        && nuevo().nombre is string && nuevo().nombre.size() > 1 && nuevo().nombre.size() <= 80
+        && nuevo().correo is string && nuevo().correo.size() <= 120 && nuevo().correo.matches('[^@ ]+@[^@ ]+[.][^@ ]+')
+        && nuevo().telefono is string && nuevo().telefono.size() <= 20
+        && nuevo().mensaje is string && nuevo().mensaje.size() <= 500
+        && nuevo().creado == request.time && nuevo().estado == 'pendiente';
+      allow read, update, delete: if esAdmin();
+    }
+
+    // El plan del viernes: lo ve cualquiera con cuenta activa, solo lo cambian los monitores.
+    match /planes/{id} {
+      allow read: if dentro() && activo();
+      allow write: if esMonitor();
+    }
+
+    // Chats privados: solo los abre un monitor, con un padre o un alumno. Los ven ese monitor, esa persona y el administrador.
+    // El id es "<uid del monitor>_<uid de la persona>", así no puede haber dos chats para la misma pareja.
+    match /privados/{id} {
+      function dentroDe(d) { return d.monitor == request.auth.uid || (d.persona == request.auth.uid && activo()); }
+      allow read: if esAdmin() || (dentro() && dentroDe(resource.data));
+      allow create: if esMonitor() && nuevo().monitor == request.auth.uid
+        && id == request.auth.uid + '_' + nuevo().persona
+        && nuevo().keys().hasOnly(['monitor', 'monitorNombre', 'persona', 'personaNombre', 'personaRol', 'ultimo', 'actualizado', 'creado'])
+        && get(/databases/$(database)/documents/usuarios/$(nuevo().persona)).data.rol in ['padre', 'alumno'];
+      allow update: if dentro() && (esAdmin() || dentroDe(resource.data))
+        && nuevo().diff(resource.data).affectedKeys().hasOnly(['ultimo', 'actualizado']);
+      allow delete: if esAdmin() || (esMonitor() && resource.data.monitor == request.auth.uid);
+      match /mensajes/{m} {
+        function chat() { return get(/databases/$(database)/documents/privados/$(id)).data; }
+        allow read: if esAdmin() || (dentro() && dentroDe(chat()));
+        // getAfter: el primer mensaje se manda a la vez que se crea el chat.
+        allow create: if dentro() && dentroDe(getAfter(/databases/$(database)/documents/privados/$(id)).data) && mensajeValido();
+        allow delete: if esAdmin();
+      }
+    }
+
+    // Código de un chat de familias → id del chat. Se puede consultar un código concreto, pero no listarlos.
+    match /codigos/{codigo} {
+      allow get: if dentro() && activo();
+      allow create: if esMonitor() && nuevo().keys().hasOnly(['chatId', 'nombre']);
+      allow delete: if esMonitor();
+    }
+
+    // Chats de familias: los monitores ven todos; un padre, solo los chats en los que ha entrado con el código.
+    match /chats/{chat} {
+      function miembro() { return dentro() && activo() && exists(/databases/$(database)/documents/chats/$(chat)/miembros/$(request.auth.uid)); }
+      allow read: if esMonitor() || miembro();
+      allow create: if esMonitor() && nuevo().creador == request.auth.uid
+        && exists(/databases/$(database)/documents/codigos/$(nuevo().codigo)) == false;
+      allow update: if esMonitor()
+        || (miembro() && nuevo().diff(resource.data).affectedKeys().hasOnly(['ultimo', 'actualizado']));
+      allow delete: if esAdmin();
+
+      match /miembros/{uid} {
+        allow read: if esMonitor() || (dentro() && request.auth.uid == uid);
+        // Para entrar hay que dar el código correcto de este chat.
+        allow create: if dentro() && request.auth.uid == uid && miRol() == 'padre' && activo()
+          && nuevo().keys().hasOnly(['codigo', 'nombre', 'telefono', 'creado'])
+          && nuevo().codigo is string
+          && get(/databases/$(database)/documents/codigos/$(nuevo().codigo)).data.chatId == chat;
+        allow delete: if esAdmin() || (dentro() && request.auth.uid == uid);
+      }
+      match /mensajes/{m} {
+        allow read: if esMonitor() || miembro();
+        allow create: if (esMonitor() || miembro()) && mensajeValido();
+        allow delete: if esAdmin();
+      }
+    }
+  }
+}

@@ -1,0 +1,8 @@
+node_modules/
+.firebase/
+*.log
+# Claves de Firebase: nunca al repositorio
+*-firebase-adminsdk-*.json
+clave*.json
+servicio*.json
+.claude/

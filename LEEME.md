@@ -1,0 +1,99 @@
+# Club Zarco
+
+App del club: el plan de cada viernes y los chats con familias y alumnos.
+
+## Qué hay
+
+- **Login por perfil**: monitor, padre o madre (correo y contraseña), o alumno (**nombre, apellidos y contraseña**, sin correo). Una cuenta solo entra con el perfil con el que se creó.
+  - Por dentro, a cada alumno se le da un correo interno que no existe hecho con su nombre (Lucía Martín Pérez → `lucia.martin.perez@alumnos.clubzarco.app`). Es lo que verás en Authentication.
+  - Dos alumnos no pueden tener el mismo nombre y apellidos: al segundo la app le pide añadir su segundo apellido.
+  - Si un alumno olvida la contraseña no hay correo para recuperarla: borra su cuenta en Authentication (y su perfil en Admin) para que la cree de nuevo.
+- **Alumno**: el plan del viernes y **Mensajes**, los privados que le escriben los monitores (puede contestar, pero no empezar una conversación).
+- **Padre o madre**: el plan, sus **Grupos** (chats de familias en los que entra con un código de 6 caracteres) y **Mensajes** privados de los monitores.
+- **Monitor**: el plan (crearlo y editarlo), **Grupos** (crear chats de familias con su código) y **Privados**: escribir por privado a cualquier familia o alumno. Cada privado lo ven solo ese monitor, esa persona y el administrador.
+
+## Administrador
+
+Hay una sola cuenta de administrador, la del dueño de la app. Entra con el perfil **Monitor** y tiene además la pestaña **Admin**:
+- Ver todas las cuentas, buscarlas y filtrarlas por rol.
+- Cambiar el rol de cualquiera, bloquear y desbloquear cuentas (una cuenta bloqueada no ve el plan ni escribe en los chats) y eliminar perfiles.
+- Crear y borrar códigos de monitor.
+- Borrar mensajes de cualquier chat y borrar chats de familias enteros.
+
+Su identificador está en dos sitios que tienen que coincidir: `esAdmin()` en `web/firestore.rules` y `adminUid` en `web/config.js`.
+Eliminar un perfil no borra la cuenta de acceso: para borrarla del todo, consola de Firebase → Authentication.
+
+## Instalar en el móvil (PWA)
+
+La app se puede instalar como una app normal, con el icono del club y a pantalla completa:
+- **Android (Chrome)**: sale arriba el aviso «Instala la app» → **Instalar**. También desde el menú ⋮ → «Instalar app».
+- **iPhone/iPad**: en Safari, Compartir → «Añadir a pantalla de inicio». El botón «Instalar» de la app enseña estos pasos.
+
+Al publicar un cambio, sube también el número de `web/version.json` y el de `VERSION_APP` en `web/index.html` (los dos iguales): así las apps abiertas o instaladas se recargan solas con la versión nueva. Cada publicación llega sola a las apps instaladas (las páginas se piden primero a internet). Archivos: `web/manifest.webmanifest`, `web/sw.js` y los iconos `web/icon-*.png`, `web/apple-touch-icon.png`, `web/favicon.png`.
+
+## Avisos en el móvil
+
+Cada persona los activa en su móvil: tarjeta «¿Te avisamos en el móvil?» en el plan, o la campana de arriba. En iPhone solo funcionan con la app instalada en la pantalla de inicio.
+
+Qué avisa:
+- **Plan nuevo o cambiado** → a todos (menos a quien lo edita).
+- **Mensajes privados** → a quien los recibe.
+- **Mensajes en los grupos de familias** → a los padres del grupo y al monitor que lo creó.
+- **Solicitudes de código de monitor** → al administrador.
+- **La tarde antes del plan (18:00–22:00)** → a los padres que aún no han dicho si su hijo va (o que no han elegido a sus hijos).
+
+Cómo funciona: cada móvil guarda su «dirección de avisos» en `push/{uid}`. El programa `servidor/avisos.mjs` lo ejecuta GitHub cada 15 minutos (`.github/workflows/avisos.yml`), mira qué ha pasado desde la vez anterior (lo apunta en `sistema/avisos`) y manda los avisos con Firebase Cloud Messaging. Todo gratis. GitHub a veces se retrasa unos minutos.
+
+Puesta en marcha (una vez):
+1. Sube esta carpeta a un repositorio de GitHub.
+2. Firebase → ⚙ Configuración del proyecto → **Cuentas de servicio** → **Generar nueva clave privada**. Se descarga un archivo .json: es una clave secreta, no la subas al repositorio ni la compartas.
+3. GitHub → el repositorio → Settings → Secrets and variables → Actions → **New repository secret**: nombre `FIREBASE_SA`, valor: todo el contenido del .json.
+4. GitHub → Actions → «Avisos» → **Run workflow** para probarlo.
+
+Para ver qué mandaría sin mandar nada, en tu ordenador: `cd servidor`, `npm install`, y `FIREBASE_SA_ARCHIVO=ruta/al/archivo.json node avisos.mjs --prueba`.
+
+Ojo: si el repositorio es público y pasa 60 días sin cambios, GitHub pausa las tareas programadas; se reactivan en Actions con «Enable workflow».
+
+## Dónde está cada cosa
+
+- `web/index.html`: toda la app (estilos y código).
+- `web/config.js`: los datos del proyecto de Firebase. Mientras no los pegues, la app funciona en **modo de prueba** (datos de ejemplo que no se guardan).
+- `web/firestore.rules`: las reglas de seguridad de la base de datos.
+- `web/logo.png`: el logo de la cabecera.
+
+## Comandos
+
+| Para… | Ejecuta |
+|---|---|
+| Probar en local | `npm run local` y abrir `http://127.0.0.1:8766` (con la config puesta, `?demo` fuerza el modo de prueba) |
+| Publicar en Firebase (web + reglas) | `npm run deploy` |
+
+## Cuentas de monitor
+
+Para crear una cuenta de monitor hace falta un **código de un solo uso** (colección `codigoMonitor`): al registrarse se marca como usado y ya no sirve para nadie más.
+
+1. Quien quiere ser monitor elige Monitor → Crear cuenta → «¿No tienes código? Pídelo aquí» y rellena nombre, correo, teléfono y un mensaje.
+2. Al administrador le sale un aviso arriba en la app (en cualquier pestaña) y un número rojo en la pestaña **Admin**, donde está la solicitud.
+3. En Admin pulsas **Crear código** y luego **Enviar por correo** o **WhatsApp**, que abren el mensaje ya escrito con el código.
+
+También puedes crear códigos a mano en Admin → Códigos de monitor.
+
+## Asistencia al plan
+
+- En la pantalla del plan, **solo los padres** marcan **Va / No va** por cada hijo (y los monitores, si un padre avisa por teléfono). El alumno no puede marcar: solo ve si sus padres lo han apuntado.
+- Los padres **eligen a sus hijos de un desplegable** con todos los alumnos que tienen cuenta en la app (colección `alumnos`), y al lado marcan Va / No va. Con «+ Añadir otro hijo» añaden más; con × los quitan. Ya no se escriben nombres al registrarse.
+- Cada alumno se apunta solo en la lista al registrarse; los que ya tenían cuenta se apuntan la primera vez que un monitor abre el plan. Al borrar un alumno desde Admin sale también de la lista.
+- Un niño se reconoce por su nombre y primer apellido: así el alumno ve lo que han marcado sus padres. Conviene que lo escriban igual.
+- Los monitores ven arriba del plan cuántos van, cuántos no y cuántos no han respondido, con la lista de todos los niños (alumnos con cuenta e hijos que han dado los padres). También pueden marcar ellos, por ejemplo si un padre avisa por teléfono.
+- Se guarda por fecha del plan: `asistencia/{fecha}/respuestas/{nombre.apellido}`.
+
+## Teléfonos de las familias
+
+Los padres dan su teléfono al crear la cuenta. Los monitores lo ven en cada chat de familias (botón de personas arriba a la derecha), con enlace para llamar o abrir WhatsApp. El administrador lo ve además en Admin → Personas.
+
+## Base de datos (Firestore)
+
+- `usuarios/{uid}`: rol, nombre y chats en los que ha entrado (padres).
+- `planes/viernes`: el plan actual.
+- `privados/{uidMonitor_uidPersona}/mensajes`: chats privados de un monitor con un padre o un alumno.
+- `chats/{id}/mensajes` y `chats/{id}/miembros`: chats de familias. `codigos/{código}` apunta a cada chat.

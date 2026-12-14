@@ -1,0 +1,9 @@
+{
+  "name": "club-zarco",
+  "private": true,
+  "description": "App del Club Zarco: plan del viernes y chats. Lo que se publica está en web/.",
+  "scripts": {
+    "local": "cd web && python -m http.server 8766 --bind 127.0.0.1",
+    "deploy": "cd web && npx -y firebase-tools@13.29.1 deploy --only hosting,firestore"
+  }
+}

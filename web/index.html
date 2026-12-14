@@ -1,0 +1,1264 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Club Zarco</title>
+<meta name="theme-color" content="#019cdf">
+<link rel="icon" href="favicon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Zarco">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+  --blue:#019cdf;--blue-d:#0379b3;--sun:#ffd23f;
+  --bg:light-dark(#ffffff,#0b1720);--soft:light-dark(#f1f5f8,#132430);--line:light-dark(#e1e8ed,#213746);
+  --ink:light-dark(#0e1a23,#e8f1f6);--mut:light-dark(#5a6a76,#93a7b4);--card:light-dark(#ffffff,#102029)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--soft);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow:hidden}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;line-height:1.08;margin:0}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+#app{height:100%;max-width:560px;margin:0 auto;background:var(--bg);display:grid;grid-template-rows:auto 1fr auto;box-shadow:0 0 0 1px var(--line),0 20px 60px rgba(0,40,70,.12)}
+header{background:#fff;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 18px;padding-top:max(12px,env(safe-area-inset-top));border-bottom:1px solid #e6edf1}
+header img{height:34px;width:auto;display:block}
+.yo{display:flex;align-items:center;gap:8px;color:#0e1a23;font-size:14px;min-width:0}
+.yo>div{min-width:0;text-align:right}
+.yo b{font-weight:600;display:block;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:44vw}.yo span{color:#5a6a76;font-size:13px;white-space:nowrap;display:block;overflow:hidden;text-overflow:ellipsis;max-width:44vw}
+.yo button{flex:none}
+.salir{border:1px solid #d5e0e7;background:#fff;color:#0e1a23;border-radius:999px;padding:8px 14px;font-size:14px;min-height:40px}
+main{overflow-y:auto;position:relative}
+nav{display:flex;border-top:1px solid var(--line);background:var(--bg);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;border:0;background:none;padding:10px 4px 12px;display:grid;justify-items:center;gap:3px;font-size:13px;color:var(--mut);min-height:58px}
+nav button svg{width:24px;height:24px}
+nav button.on{color:var(--blue);font-weight:600}
+svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.demo{background:var(--sun);color:#3a2e00;font-size:13px;text-align:center;padding:6px 12px}
+
+/* Login */
+.login{padding:28px 20px 40px}
+.login h1{font-size:clamp(32px,8vw,44px);font-weight:700}
+.login>p{color:var(--mut);margin:10px 0 22px}
+.roles{display:grid;gap:10px}
+.rol{display:grid;grid-template-columns:52px 1fr;gap:2px 14px;align-items:center;text-align:left;border:1.5px solid var(--line);background:var(--card);border-radius:18px;padding:14px 16px;min-height:76px;transition:border-color .15s,background .15s}
+.rol .ic{grid-row:span 2;width:52px;height:52px;border-radius:14px;display:grid;place-items:center;background:var(--soft);color:var(--blue)}
+.rol .ic svg{width:28px;height:28px}
+.rol b{font-family:Outfit,sans-serif;font-size:19px;font-weight:600}
+.rol span{color:var(--mut);font-size:14px;line-height:1.35}
+.rol.on{border-color:var(--blue);background:light-dark(#eaf6fd,#0f2a3a)}
+.rol.on .ic{background:var(--blue);color:#fff}
+.form{margin-top:22px;background:var(--soft);border-radius:20px;padding:18px}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:var(--bg);border-radius:12px;padding:4px;margin-bottom:14px}
+.seg button{border:0;background:none;border-radius:9px;padding:10px;min-height:44px;color:var(--mut);font-weight:500}
+.seg button.on{background:var(--blue);color:#fff}
+label{display:block;font-size:14px;font-weight:500;margin:12px 0 6px}
+input,textarea{width:100%;font-size:16px;border:1.5px solid var(--line);background:var(--bg);border-radius:12px;padding:12px 14px;min-height:48px}
+input:focus,textarea:focus{border-color:var(--blue);outline:none}
+.ayuda{font-size:13px;color:var(--mut);margin:6px 0 0}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;background:var(--blue);color:#fff;border-radius:12px;padding:12px 20px;min-height:48px;font-weight:600}
+.btn:hover{background:var(--blue-d)}
+.btn.ancho{width:100%;margin-top:18px}
+.btn.claro{background:var(--soft);color:var(--ink)}
+.btn[disabled]{opacity:.6;cursor:wait}
+.error{color:#c62828;font-size:14px;margin:10px 0 0;min-height:1em}
+
+/* Plan */
+.hero{background:var(--blue);color:#fff;padding:26px 20px 30px;position:relative;overflow:hidden}
+.hero::after{content:"";position:absolute;right:-60px;top:-40px;width:220px;height:220px;background:#fff;opacity:.08;transform:rotate(45deg)}
+.chip{display:inline-block;background:var(--sun);color:#3a2e00;border-radius:999px;padding:4px 12px;font-size:13px;font-weight:600}
+.hero .fecha{margin:14px 0 6px;font-size:17px;opacity:.92}.hero .fecha::first-letter{text-transform:uppercase}
+.hero h1{font-size:clamp(32px,8.5vw,48px);font-weight:700}
+.hero .lugar{display:flex;gap:8px;align-items:center;margin-top:14px;font-size:16px}
+.hero .lugar svg{width:20px;height:20px;flex:none}
+.horas{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;margin:-18px 16px 0;position:relative;background:var(--card);border-radius:20px;padding:16px 18px;box-shadow:0 10px 30px rgba(0,50,80,.14);border:1px solid var(--line)}
+.horas div span{display:block;font-size:13px;color:var(--mut)}
+.horas div b{font-family:Outfit,sans-serif;font-size:30px;font-weight:600}
+.horas div:last-child{text-align:right}
+.horas i{height:2px;width:clamp(30px,12vw,80px);background:repeating-linear-gradient(90deg,var(--blue) 0 6px,transparent 6px 11px)}
+.bloque{padding:22px 20px 0}
+.bloque h2{font-size:20px;font-weight:600;margin-bottom:10px}
+.bloque p{margin:0;color:var(--ink)}
+.llevar{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.llevar li{display:flex;gap:12px;align-items:center;background:var(--soft);border-radius:12px;padding:10px 14px}
+.llevar li::before{content:"";width:9px;height:9px;border-radius:2px;background:var(--blue);transform:rotate(45deg);flex:none}
+.precio{display:flex;justify-content:space-between;align-items:center;background:var(--soft);border-radius:16px;padding:14px 18px;margin-top:4px}
+.precio b{font-family:Outfit,sans-serif;font-size:26px}
+.acciones{padding:22px 20px 30px}
+.vacio{text-align:center;padding:60px 24px;color:var(--mut)}
+.vacio svg{width:56px;height:56px;color:var(--blue);margin-bottom:10px}
+.vacio h2{color:var(--ink);font-size:24px;margin-bottom:8px}
+.editor{padding:22px 20px 30px}
+.editor h2{font-size:26px;margin-bottom:6px}
+.fila{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:0 12px}
+.botones{display:flex;gap:10px;margin-top:20px;flex-wrap:wrap}
+
+/* Listas */
+.seccion{padding:22px 20px 8px}
+.seccion h1{font-size:30px;font-weight:700}
+.seccion>p{color:var(--mut);margin:6px 0 0}
+.caja{margin:16px 20px;background:var(--soft);border-radius:18px;padding:16px}
+.caja form{display:flex;gap:8px;flex-wrap:wrap}
+.caja input{flex:1 1 180px}
+.lista{list-style:none;margin:8px 0 30px;padding:0}
+.lista button{width:100%;display:grid;grid-template-columns:46px 1fr auto;gap:2px 14px;align-items:center;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;padding:14px 20px;min-height:72px}
+.lista button:hover{background:var(--soft)}
+.av{grid-row:span 2;width:46px;height:46px;border-radius:50%;background:var(--blue);color:#fff;display:grid;place-items:center;font-family:Outfit,sans-serif;font-weight:600;font-size:18px}
+.lista b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lista small{color:var(--mut);font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;grid-column:2}
+.lista em{font-style:normal;font-size:13px;color:var(--mut);grid-row:1;grid-column:3}
+.cod{font-family:Outfit,sans-serif;letter-spacing:.08em;background:light-dark(#eaf6fd,#0f2a3a);color:var(--blue);border-radius:8px;padding:3px 8px;font-size:14px;font-weight:600}
+.nuevo{margin:16px 20px;border:2px dashed var(--blue);border-radius:18px;padding:18px;text-align:center}
+.nuevo .codigo{font-family:Outfit,sans-serif;font-size:42px;font-weight:700;letter-spacing:.14em;color:var(--blue);margin:6px 0}
+.nuevo p{margin:0;color:var(--mut);font-size:14px}
+
+/* Chat */
+.chat{display:grid;grid-template-rows:auto 1fr auto;height:100%}
+.chat-cab{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line);background:var(--bg)}
+.chat-cab .av{width:42px;height:42px;font-size:16px}
+.chat-cab b{display:block;font-weight:600}.chat-cab div span{display:block;font-size:13px;color:var(--mut)}
+.volver{border:0;background:var(--soft);border-radius:50%;width:44px;height:44px;display:grid;place-items:center;flex:none}
+.volver svg{width:22px;height:22px}
+.msgs{overflow-y:auto;padding:16px 14px;background:var(--soft);display:flex;flex-direction:column;gap:4px}
+.dia{align-self:center;font-size:13px;color:var(--mut);background:var(--bg);border-radius:999px;padding:3px 12px;margin:10px 0 6px}
+.m{max-width:80%;align-self:flex-start;background:var(--card);border:1px solid var(--line);border-radius:18px 18px 18px 6px;padding:8px 12px 6px}
+.m.mio{align-self:flex-end;background:var(--blue);color:#fff;border-color:var(--blue);border-radius:18px 18px 6px 18px}
+.m .de{font-size:13px;font-weight:600;color:var(--blue);display:block}
+.m .de i{font-style:normal;font-weight:400;color:var(--mut)}
+.m p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.m time{display:block;text-align:right;font-size:12px;opacity:.7}
+.m.seguido{margin-top:-1px}
+.escribir{display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--line);background:var(--bg)}
+.escribir input{border-radius:999px}
+.escribir button{width:48px;height:48px;border-radius:50%;padding:0;flex:none}
+.escribir svg{width:22px;height:22px}
+.aviso{font-size:13px;color:var(--mut);text-align:center;padding:8px 16px 0}
+/* Admin */
+.seccion h2{font-size:22px;font-weight:600}
+.filtros{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.filtros button{border:1.5px solid var(--line);background:var(--bg);border-radius:999px;padding:8px 14px;min-height:40px;font-size:14px}
+.filtros button.on{background:var(--blue);border-color:var(--blue);color:#fff}
+.cuenta{padding:0 20px;color:var(--mut);font-size:14px}
+.usuarios{list-style:none;margin:8px 0 10px;padding:0}
+.usuarios li{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:14px 20px;border-bottom:1px solid var(--line)}
+.usuarios li.bloq{background:light-dark(#fdf1f1,#2a1517)}
+.usuarios li.bloq .av{background:#c62828}
+.usuarios .av{grid-row:auto;flex:none}
+.usuarios .dat{flex:1 1 160px}
+.usuarios .dat b{display:block}.usuarios .dat small{color:var(--mut);font-size:14px;overflow-wrap:anywhere}
+.acc{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
+.acc .btn{min-height:44px;padding:8px 14px;font-weight:500}
+.acc .btn svg{width:20px;height:20px}
+select{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:12px;padding:8px 10px;min-height:44px}
+.peligro{background:#c62828}.peligro:hover{background:#a51f1f}
+.peligro-txt{color:#c62828!important}
+.codigos{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.cm{display:inline-flex;align-items:center;gap:4px;background:var(--bg);border-radius:10px;padding:4px 4px 4px 8px}
+.cm .cod{font-size:15px}
+.cm button{border:0;background:none;width:40px;height:40px;display:grid;place-items:center;color:var(--mut)}
+.cm button svg{width:18px;height:18px}
+.m .x{border:0;background:none;color:inherit;opacity:.85;font-size:12px;text-decoration:underline;padding:0 8px 0 0;cursor:pointer}
+.velo{position:fixed;inset:0;background:rgba(5,20,30,.55);display:grid;place-items:center;padding:20px;z-index:10}
+.dialogo{background:var(--bg);color:var(--ink);border-radius:20px;padding:22px;max-width:420px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.3)}
+.dialogo p{margin:0 0 4px}
+nav button{position:relative}
+.badge{position:absolute;top:6px;left:calc(50% + 6px);background:#c62828;color:#fff;border-radius:999px;min-width:20px;height:20px;padding:0 6px;font-size:12px;font-weight:600;display:grid;place-items:center}
+.badge[hidden]{display:none}
+.enlace{border:0;background:none;color:var(--blue);text-decoration:underline;padding:0;font-size:inherit;cursor:pointer}
+.sol p{margin:6px 0 0;font-size:15px}
+.sol.atendida{opacity:.85}
+.sol .dat a,.usuarios .dat a{color:var(--blue);white-space:nowrap}
+.envio{align-items:center}
+a.btn{text-decoration:none}
+.cm small{color:var(--mut);font-size:13px;margin-left:4px}
+.cm.usado .cod{background:var(--soft);color:var(--mut);text-decoration:line-through}
+.miembros{list-style:none;margin:12px 0 6px;padding:0;max-height:55vh;overflow-y:auto}
+.miembros li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.miembros a{color:var(--blue)}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(74px + env(safe-area-inset-bottom));width:min(528px,calc(100% - 24px));display:flex;align-items:center;gap:12px;background:#0e1a23;color:#fff;border-radius:16px;padding:12px 12px 12px 14px;box-shadow:0 12px 40px rgba(0,30,50,.35);z-index:5}
+#toast>span{width:40px;height:40px;border-radius:12px;background:var(--blue);display:grid;place-items:center;flex:none}
+#toast>span svg{width:22px;height:22px}
+#toast p{margin:0;flex:1;font-size:14px;line-height:1.35}#toast p b{display:block;font-size:15px}
+#toast .btn{min-height:40px;padding:8px 16px}
+.t-x{border:0;background:none;color:#fff;opacity:.7;font-size:24px;width:40px;height:40px;flex:none}
+.est{display:inline-block;font-size:12px;font-weight:600;border-radius:999px;padding:2px 9px;margin-left:4px;vertical-align:2px}
+.est.pend{background:var(--sun);color:#3a2e00}.est.ok{background:#1f9d55;color:#fff}.est.cod-l{background:var(--blue);color:#fff}.est.desc{background:var(--soft);color:var(--mut)}
+.sol.descartada{opacity:.75}
+.sol .dat b{display:inline}.sol .dat small{display:block;margin-top:2px}
+#sf button span{opacity:.8}
+nav button{font-size:12px}
+.etq{font-size:12px;font-weight:600;color:var(--blue);margin-right:4px}
+.elegir{width:100%;display:flex;align-items:center;gap:12px;border:0;background:none;text-align:left;padding:4px 0;min-height:52px}
+.elegir .av{width:40px;height:40px;font-size:15px;flex:none}
+.elegir b,.elegir small{display:block}.elegir small{color:var(--mut);font-size:13px}
+.miembros li:has(.elegir){padding:6px 0}
+.antigua{color:#c62828}
+.salir.campana{padding:0;width:40px;display:grid;place-items:center}.salir.campana svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
+.tarjeta-avisos{display:flex;gap:12px;margin:16px 20px 0;padding:14px 16px;border-radius:16px;background:light-dark(#eaf6fd,#0f2a3a);border:1px solid var(--line)}
+.tarjeta-avisos>svg{width:26px;height:26px;flex:none;fill:none;stroke:var(--blue);stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round;margin-top:2px}
+.tarjeta-avisos p{margin:4px 0 10px;font-size:14px;color:var(--mut)}.tarjeta-avisos .botones{margin:0}
+.ok-txt{color:#1f9d55}
+.estado-va{padding:8px 14px;border-radius:12px;font-weight:600;background:var(--bg);color:var(--mut)}
+.estado-va.si{background:#1f9d55;color:#fff}.estado-va.no{background:#c62828;color:#fff}
+.hijo-fila select{flex:1 1 180px;min-width:0}
+.hijo-fila .quita{border:0;background:none;color:var(--mut);font-size:24px;width:40px;height:44px;flex:none}
+.hijo-fila .marco{flex-basis:100%;color:var(--mut);font-size:13px}
+.asis{padding-top:26px}
+.nino{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;padding:12px 14px;background:var(--soft);border-radius:14px;margin-bottom:8px}
+.nino b{display:block}.nino small{display:block;color:var(--mut);font-size:13px}
+.va{display:flex;background:var(--bg);border-radius:12px;padding:3px;gap:3px}
+.va button{border:0;background:none;border-radius:9px;padding:8px 14px;min-height:40px;font-weight:600;color:var(--mut)}
+.va button.si{background:#1f9d55;color:#fff}.va button.no{background:#c62828;color:#fff}
+.va button:disabled{opacity:.6}
+.cuenta-asis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:10px}
+.cuenta-asis button{border:1.5px solid var(--line);background:var(--card);border-radius:14px;padding:10px 6px;display:grid;justify-items:center;font-size:13px;color:var(--mut)}
+.cuenta-asis b{font-family:Outfit,sans-serif;font-size:30px;line-height:1.1;color:var(--ink)}
+.cuenta-asis .t-si b{color:#1f9d55}.cuenta-asis .t-no b{color:#c62828}
+.cuenta-asis button.on{border-color:var(--blue);background:light-dark(#eaf6fd,#0f2a3a)}
+.barra{display:flex;height:8px;border-radius:999px;background:var(--soft);overflow:hidden;margin-bottom:12px}
+.barra i.t-si{background:#1f9d55}.barra i.t-no{background:#c62828}
+#instalar{display:flex;align-items:center;gap:12px;padding:10px 12px 10px 16px;background:light-dark(#eaf6fd,#0f2a3a);border-bottom:1px solid var(--line)}
+#instalar img{width:40px;height:40px;border-radius:10px;flex:none}
+#instalar p{margin:0;flex:1;font-size:14px;line-height:1.35}#instalar p b{display:block;font-size:15px}
+#instalar .btn{min-height:40px;padding:8px 16px}
+#instalar .t-x{color:var(--mut)}
+.pasos{margin:0 0 16px;padding-left:22px;display:grid;gap:10px}
+.ico-ios{width:22px;height:22px;vertical-align:-5px;color:var(--blue)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app">
+  <header><img src="logo.png" alt="Club Zarco"><div id="yo"></div></header>
+  <main id="main"><p class="vacio">Cargando…</p></main>
+  <nav id="nav" hidden></nav>
+</div>
+<script type="module">
+{
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ini = n => esc(String(n || '?').trim().split(/\s+/).slice(0, 2).map(p => p[0]).join('').toUpperCase());
+const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const deYmd = s => { const [y, m, d] = String(s).split('-').map(Number); return new Date(y, m - 1, d); };
+const proxViernes = () => { const d = new Date(); d.setDate(d.getDate() + (5 - d.getDay() + 7) % 7); return ymd(d); };
+const hora = ms => new Date(ms).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+const diaTxt = ms => { const d = new Date(ms), h = new Date(); if (ymd(d) === ymd(h)) return 'Hoy'; h.setDate(h.getDate() - 1); if (ymd(d) === ymd(h)) return 'Ayer'; return d.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }); };
+const cuando = ms => ms ? (ymd(new Date(ms)) === ymd(new Date()) ? hora(ms) : new Date(ms).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })) : '';
+
+const I = {
+  campana: '<svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg>',
+  monitor: '<svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="3.5"/><path d="M5 21v-1.5A5.5 5.5 0 0 1 10.5 14h3a5.5 5.5 0 0 1 5.5 5.5V21"/><path d="M12 14l-1.5 3.5L12 19l1.5-1.5z"/></svg>',
+  padre: '<svg viewBox="0 0 24 24"><circle cx="8.5" cy="7" r="3"/><circle cx="17" cy="10" r="2.3"/><path d="M3 20v-1a5 5 0 0 1 5-5h1a5 5 0 0 1 5 5v1"/><path d="M15 20v-.5a3.5 3.5 0 0 1 3.5-3.5h0a3 3 0 0 1 3 3v1"/></svg>',
+  alumno: '<svg viewBox="0 0 24 24"><path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c0 1.5 2.7 3 6 3s6-1.5 6-3v-5"/><path d="M22 9v5"/></svg>',
+  plan: '<svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="M9.5 15l2 2 3.5-3.5"/></svg>',
+  chat: '<svg viewBox="0 0 24 24"><path d="M20.5 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.6A8 8 0 1 1 20.5 12z"/></svg>',
+  grupo: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20v-1a5 5 0 0 1 5-5h2a5 5 0 0 1 5 5v1M16 14.5a4 4 0 0 1 5 3.9V20"/></svg>',
+  lugar: '<svg viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>',
+  atras: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>',
+  enviar: '<svg viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-2.5-6.5z"/></svg>',
+  admin: '<svg viewBox="0 0 24 24"><path d="M12 3l7.5 3v5.5c0 4.6-3.2 8.3-7.5 9.5-4.3-1.2-7.5-4.9-7.5-9.5V6z"/><path d="M9 12l2 2 4-4"/></svg>',
+  buzon: '<svg viewBox="0 0 24 24"><path d="M3.5 13.5l2.6-7.1A2 2 0 0 1 8 5h8a2 2 0 0 1 1.9 1.4l2.6 7.1V18a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/><path d="M3.5 13.5H8l1.5 2.5h5l1.5-2.5h4.5"/></svg>',
+  borrar: '<svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13"/></svg>'
+};
+const ROLES = {
+  monitor: { n: 'Monitor', d: 'Organiza el plan y habla con familias y alumnos' },
+  padre: { n: 'Padre o madre', d: 'Consulta el plan, tus grupos y los mensajes de los monitores' },
+  alumno: { n: 'Alumno', d: 'Mira el plan del viernes y los mensajes de tus monitores' }
+};
+const TABS = {
+  alumno: [['plan', 'Plan', I.plan], ['mensajes', 'Mensajes', I.chat]],
+  padre: [['plan', 'Plan', I.plan], ['chats', 'Grupos', I.grupo], ['mensajes', 'Mensajes', I.chat]],
+  monitor: [['plan', 'Plan', I.plan], ['familias', 'Grupos', I.grupo], ['privados', 'Privados', I.chat]]
+};
+const tabsDe = u => u.admin ? [...TABS.monitor, ['solicitudes', 'Solicitudes', I.buzon], ['admin', 'Admin', I.admin]] : TABS[u.rol];
+const ERR = {
+  'auth/invalid-credential': 'El correo o la contraseña no son correctos.', 'auth/wrong-password': 'La contraseña no es correcta.',
+  'auth/user-not-found': 'No hay ninguna cuenta con ese correo.', 'auth/email-already-in-use': 'Ya hay una cuenta con ese correo. Entra en vez de crearla.',
+  'auth/weak-password': 'La contraseña tiene que tener al menos 6 caracteres.', 'auth/invalid-email': 'Ese correo no es válido.',
+  'auth/too-many-requests': 'Demasiados intentos. Espera un poco y vuelve a probar.', 'auth/network-request-failed': 'No hay conexión a internet.',
+  'permission-denied': 'No tienes permiso para hacer eso.'
+};
+const msgErr = e => e?.mensaje || ERR[e?.code] || 'Algo ha fallado. Vuelve a intentarlo.';
+const ALFA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+// Teléfonos: se guardan tal cual los escriben (sin espacios raros); para WhatsApp se pasan a dígitos con prefijo 34 si son españoles de 9 cifras.
+const limpiaTel = t => String(t || '').replace(/[^\d+ ]/g, '').replace(/\s+/g, ' ').trim();
+const telOk = t => limpiaTel(t).replace(/\D/g, '').length >= 9;
+const telWa = t => { const d = String(t || '').replace(/\D/g, ''); return d.length === 9 ? '34' + d : d; };
+// Los alumnos no tienen correo: entran con nombre, apellidos y contraseña.
+// Por dentro se les da un correo interno que no existe, hecho con su nombre (Lucía Martín Pérez → lucia.martin.perez@alumnos.clubzarco.app).
+const usuarioAlumno = (n, a) => `${n} ${a}`.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '.').replace(/^\.|\.$/g, '');
+const DOMINIO_ALUMNOS = 'alumnos.clubzarco.app';
+// Clave de un niño para la asistencia: nombre y primer apellido (Lucía Martín Pérez → lucia.martin). Igual si la marca él o su padre.
+const primerApellido = a => String(a || '').trim().split(/\s+/)[0] || '';
+const claveNino = (n, a) => usuarioAlumno(n, primerApellido(a));
+// Hijos de un padre: ahora se eligen de la lista de alumnos ({ nombre, clave }); los antiguos tenían { nombre, apellido }.
+const hijoClave = h => h.clave || claveNino(h.nombre, h.apellido);
+const hijoNombre = h => h.apellido ? `${h.nombre} ${h.apellido}` : h.nombre;
+const claveDeNombre = nombre => { const w = String(nombre || '').trim().split(/\s+/); return claveNino(w[0], w[1]); };
+const correoOk = c => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(c);
+const nuevoCodigo = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), b => ALFA[b % ALFA.length]).join('');
+
+/* ---------- Backend de prueba (en memoria) ---------- */
+function demoBackend() {
+  const ahora = Date.now(), min = 60000;
+  const db = {
+    plan: { fecha: proxViernes(), titulo: 'Gymkana nocturna en el parque', lugar: 'Puerta del colegio', quedada: '17:30', recogida: '20:30',
+      descripcion: 'Pruebas por equipos con linternas, pistas escondidas y merienda al final. Si llueve, lo hacemos en el pabellón.',
+      llevar: 'Linterna\nRopa cómoda y abrigo\nBotella de agua', precio: '3 €' },
+    privados: {
+      'monitor-demo_alumno-demo': { monitor: 'monitor-demo', monitorNombre: 'Marta', persona: 'alumno-demo', personaNombre: 'Lucía Martín', personaRol: 'alumno', msgs: [
+        { autor: 'monitor-demo', nombre: 'Marta', rol: 'monitor', texto: 'Hola Lucía, ¿puedes traer el viernes la autorización firmada?', creado: ahora - 50 * min },
+        { autor: 'alumno-demo', nombre: 'Lucía Martín', rol: 'alumno', texto: '¡Sí! Se la doy a mi madre esta noche.', creado: ahora - 42 * min }] },
+      'monitor-demo_p2': { monitor: 'monitor-demo', monitorNombre: 'Marta', persona: 'p2', personaNombre: 'Ana Ruiz', personaRol: 'padre', msgs: [
+        { autor: 'monitor-demo', nombre: 'Marta', rol: 'monitor', texto: 'Hola Ana, ¿Hugo tiene alguna alergia que debamos saber para la merienda?', creado: ahora - 300 * min }] },
+      'm2_padre-demo': { monitor: 'm2', monitorNombre: 'Pablo Gil', persona: 'padre-demo', personaNombre: 'Javier López', personaRol: 'padre', msgs: [
+        { autor: 'm2', nombre: 'Pablo Gil', rol: 'monitor', texto: 'Buenas Javier, el viernes Lucía puede salir 10 minutos antes si lo necesitáis.', creado: ahora - 200 * min }] }
+    },
+    chats: {
+      c1: { nombre: 'Familias 1º ESO', codigo: 'ZK4P7Q', creado: ahora - 9000 * min, msgs: [
+        { autor: 'monitor-demo', nombre: 'Marta', rol: 'monitor', texto: 'Buenas tardes. Este viernes la recogida es a las 20:30 en la puerta del colegio.', creado: ahora - 120 * min },
+        { autor: 'p2', nombre: 'Ana Ruiz', rol: 'padre', texto: '¡Perfecto, gracias!', creado: ahora - 95 * min }] }
+    },
+    usuarios: {
+      'monitor-demo': { nombre: 'Marta', correo: 'marta@ejemplo.com', rol: 'monitor' },
+      'm2': { nombre: 'Pablo Gil', correo: 'pablo@ejemplo.com', rol: 'monitor' },
+      'p2': { nombre: 'Ana Ruiz', correo: 'ana@ejemplo.com', telefono: '622 444 555', rol: 'padre', hijos: [{ nombre: 'Hugo', apellido: 'Sanz' }, { nombre: 'Marta', apellido: 'Sanz' }], hijosClaves: ['hugo.sanz', 'marta.sanz'] },
+      'padre-demo': { nombre: 'Javier López', correo: 'javier@ejemplo.com', telefono: '611 222 333', rol: 'padre', hijos: [{ nombre: 'Lucía Martín', clave: 'lucia.martin' }], hijosClaves: ['lucia.martin'] },
+      'alumno-demo': { nombre: 'Lucía Martín', usuario: 'lucia.martin', clave: 'lucia.martin', rol: 'alumno' },
+      'a2': { nombre: 'Hugo Sanz', usuario: 'hugo.sanz', clave: 'hugo.sanz', rol: 'alumno', bloqueado: true },
+      'a3': { nombre: 'Daniel Ortega Ruiz', usuario: 'daniel.ortega.ruiz', clave: 'daniel.ortega', rol: 'alumno' }
+    },
+    codigosMonitor: { ZARCO2026: { usadoPor: 'm2', para: 'Pablo Gil' } },
+    solicitudes: {
+      s1: { nombre: 'Irene Vega', correo: 'irene@ejemplo.com', telefono: '600 123 456', mensaje: 'Soy la nueva monitora de 2º ESO.', creado: ahora - 30 * min, estado: 'pendiente' },
+      s0: { nombre: 'Pablo Gil', correo: 'pablo@ejemplo.com', telefono: '633 777 888', mensaje: '', creado: ahora - 4000 * min, estado: 'atendida', codigo: 'ZARCO2026' },
+      s9: { nombre: 'Usuario raro', correo: 'x@ejemplo.com', telefono: '600000000', mensaje: 'hola', creado: ahora - 6000 * min, estado: 'descartada' }
+    },
+    asis: { [proxViernes()]: { 'lucia.martin': { nombre: 'Lucía Martín', va: true, por: 'alumno-demo', porNombre: 'Lucía Martín', porRol: 'alumno', actualizado: ahora - 60 * min },
+      'hugo.sanz': { nombre: 'Hugo Sanz', va: false, por: 'p2', porNombre: 'Ana Ruiz', porRol: 'padre', actualizado: ahora - 90 * min } } },
+    miembros: { c1: { 'padre-demo': { nombre: 'Javier López', telefono: '611 222 333' }, p2: { nombre: 'Ana Ruiz', telefono: '622 444 555' } } }
+  };
+  let nid = 0; const conId = arr => arr.forEach(m => m.id ||= 'm' + (++nid));
+  const subs = new Set(), emit = () => subs.forEach(f => f());
+  const oir = f => { subs.add(f); f(); return () => subs.delete(f); };
+  const ult = o => { const m = o.msgs.at(-1); return { ultimo: m?.texto || '', actualizado: m?.creado || o.creado || 0 }; };
+  let yo = null, cbU;
+  const nombres = { monitor: 'Marta', padre: 'Javier López', alumno: 'Lucía Martín' };
+  return {
+    demo: true,
+    init(cb) { cbU = cb; cb(null); },
+    async entrar(email, pass, rol) { const uid = rol + '-demo'; yo = { ...(db.usuarios[uid] || {}), uid, nombre: nombres[rol], rol, admin: rol === 'monitor', chats: rol === 'padre' ? [{ id: 'c1', nombre: 'Familias 1º ESO' }] : [] }; cbU(yo); },
+    async registrar(o) {
+      if (o.rol === 'monitor') { const c = db.codigosMonitor[o.codigo]; if (!c || c.usadoPor) throw { mensaje: 'Ese código de monitor no es válido o ya se ha usado. Pide uno nuevo.' }; }
+      const extra = o.rol === 'alumno' ? { usuario: o.usuario, clave: o.clave } : o.rol === 'padre' ? { correo: o.email, hijos: [], hijosClaves: [] } : { correo: o.email };
+      yo = { uid: o.rol + '-' + nuevoCodigo(), nombre: o.nombre, rol: o.rol, telefono: o.telefono, chats: [], ...extra };
+      if (o.rol === 'monitor') db.codigosMonitor[o.codigo].usadoPor = yo.uid;
+      db.usuarios[yo.uid] = { nombre: o.nombre, telefono: o.telefono, rol: o.rol, ...extra }; cbU(yo);
+    },
+    oirAsistencia: (fecha, claves, cb) => oir(() => { const a = db.asis[fecha] || {}; cb(claves ? Object.fromEntries(claves.filter(k => a[k]).map(k => [k, a[k]])) : { ...a }); }),
+    async marcar(fecha, clave, nombre, va) { (db.asis[fecha] ||= {})[clave] = { nombre, va, por: yo.uid, porNombre: yo.nombre, porRol: yo.rol, actualizado: Date.now() }; emit(); },
+    async guardarHijos(hijos) { const c = { hijos, hijosClaves: hijos.map(hijoClave) }; Object.assign(yo, c); if (db.usuarios[yo.uid]) Object.assign(db.usuarios[yo.uid], c); emit(); },
+    async activarPush() { return 'demo-token'; },
+    async quitarPush() {},
+    oirAlumnos: cb => oir(() => cb(Object.values(db.usuarios).filter(u => u.rol === 'alumno').map(u => ({ clave: u.clave || claveDeNombre(u.nombre), nombre: u.nombre })))),
+    async apuntarAlumno() {},
+    async ponerClave(clave) { yo.clave = clave; },
+    async solicitarCodigo(o) { db.solicitudes['s' + Date.now()] = { ...o, creado: Date.now(), estado: 'pendiente' }; emit(); },
+    oirSolicitudes: cb => oir(() => cb(Object.entries(db.solicitudes).map(([id, x]) => ({ id, ...x })).sort((a, b) => b.creado - a.creado))),
+    async atenderSolicitud(id, codigo) { db.codigosMonitor[codigo] = { para: db.solicitudes[id].nombre }; Object.assign(db.solicitudes[id], { estado: 'atendida', codigo }); emit(); },
+    async borrarSolicitud(id) { delete db.solicitudes[id]; emit(); },
+    async estadoSolicitud(id, estado) { db.solicitudes[id].estado = estado; emit(); },
+    oirMiembros: (id, cb) => oir(() => cb(Object.entries(db.miembros[id] || {}).map(([uid, m]) => ({ id: uid, ...m })))),
+    async salir() { yo = null; cbU(null); },
+    oirPlan: cb => oir(() => cb(db.plan)),
+    async guardarPlan(p) { db.plan = p; emit(); },
+    oirMensajes: (ruta, cb) => oir(() => { const o = db[ruta[0]][ruta[1]]; if (o) conId(o.msgs); cb(o ? o.msgs.slice() : []); }),
+    async borrarMensaje(ruta, id) { const o = db[ruta[0]][ruta[1]]; o.msgs = o.msgs.filter(m => m.id !== id); emit(); },
+    async borrarChat(id) { delete db.chats[id]; emit(); },
+    oirUsuarios: cb => oir(() => cb(Object.entries(db.usuarios).map(([id, u]) => ({ id, ...u })))),
+    async cambiarUsuario(id, c) { Object.assign(db.usuarios[id], c); emit(); },
+    async borrarUsuario(id) { delete db.usuarios[id]; emit(); },
+    oirCodigosMonitor: cb => oir(() => cb(Object.entries(db.codigosMonitor).map(([id, c]) => ({ id, ...c })))),
+    async crearCodigoMonitor(c, para = '') { db.codigosMonitor[c] ||= { para }; emit(); },
+    async borrarCodigoMonitor(c) { delete db.codigosMonitor[c]; emit(); },
+    async enviar(ruta, texto, nuevo) {
+      const m = { autor: yo.uid, nombre: yo.nombre, rol: yo.rol, texto, creado: Date.now() };
+      if (nuevo && !db[ruta[0]][ruta[1]]) db[ruta[0]][ruta[1]] = { ...nuevo, msgs: [] };
+      db[ruta[0]][ruta[1]].msgs.push(m);
+      emit();
+    },
+    oirPrivados: cb => oir(() => cb(Object.entries(db.privados).filter(([, c]) => yo.admin || c.monitor === yo.uid || c.persona === yo.uid)
+      .map(([id, c]) => ({ id, ...c, msgs: undefined, ...ult(c) })).sort((a, b) => b.actualizado - a.actualizado))),
+    oirPersonas: cb => oir(() => cb(Object.entries(db.usuarios).filter(([, u]) => ['padre', 'alumno'].includes(u.rol)).map(([id, u]) => ({ id, ...u })))),
+    async crearChat(nombre) { const id = 'c' + Date.now(), codigo = nuevoCodigo(); db.chats[id] = { nombre, codigo, creado: Date.now(), msgs: [] }; emit(); return { id, codigo }; },
+    oirChats: cb => oir(() => cb(yo.rol === 'monitor'
+      ? Object.entries(db.chats).map(([id, c]) => ({ id, nombre: c.nombre, codigo: c.codigo, ...ult(c) })).sort((a, b) => b.actualizado - a.actualizado)
+      : yo.chats.map(c => ({ ...c, ...(db.chats[c.id] ? ult(db.chats[c.id]) : {}) })))),
+    async unirse(codigo) {
+      const e = Object.entries(db.chats).find(([, c]) => c.codigo === codigo);
+      if (!e) throw { mensaje: 'Ese código no existe. Revisa que esté bien escrito.' };
+      if (!yo.chats.some(c => c.id === e[0])) yo.chats.push({ id: e[0], nombre: e[1].nombre });
+      (db.miembros[e[0]] ||= {})[yo.uid] = { nombre: yo.nombre, telefono: yo.telefono || '' };
+      emit(); return { id: e[0], nombre: e[1].nombre };
+    }
+  };
+}
+
+/* ---------- Backend real (Firebase) ---------- */
+async function firebaseBackend(cfg, adminUid) {
+  const V = 'https://www.gstatic.com/firebasejs/10.12.2/';
+  const [{ initializeApp }, A, F] = await Promise.all([import(V + 'firebase-app.js'), import(V + 'firebase-auth.js'), import(V + 'firebase-firestore.js')]);
+  const app = initializeApp(cfg), auth = A.getAuth(app), db = F.getFirestore(app);
+  await A.setPersistence(auth, A.browserLocalPersistence);
+  const ms = t => t?.toMillis ? t.toMillis() : (t || 0);
+  const datos = d => d.data({ serverTimestamps: 'estimate' });
+  let yo = null, cbU, ocupado = false;
+  const cargarYo = async u => { const s = await F.getDoc(F.doc(db, 'usuarios', u.uid)); return s.exists() ? { uid: u.uid, ...s.data(), admin: u.uid === adminUid } : null; };
+  return {
+    init(cb) {
+      cbU = cb;
+      A.onAuthStateChanged(auth, async u => {
+        if (ocupado) return;
+        yo = u ? await cargarYo(u).catch(() => null) : null;
+        cb(yo);
+      });
+    },
+    async entrar(email, pass, rol) {
+      ocupado = true;
+      try {
+        const { user } = await A.signInWithEmailAndPassword(auth, email, pass);
+        const u = await cargarYo(user);
+        if (!u || u.rol !== rol) { await A.signOut(auth); throw { mensaje: u ? `Esta cuenta es de ${ROLES[u.rol].n.toLowerCase()}. Elige ese perfil arriba.` : 'Esta cuenta no está completa. Crea la cuenta de nuevo.' }; }
+        yo = u; cbU(yo);
+      } finally { ocupado = false; }
+    },
+    async registrar({ rol, nombre, email, usuario, clave, pass, codigo, telefono }) {
+      ocupado = true;
+      try {
+        const { user } = await A.createUserWithEmailAndPassword(auth, email, pass);
+        const doc = { rol, nombre, chats: [], creado: F.serverTimestamp() };
+        if (rol === 'alumno') Object.assign(doc, { usuario, clave }); else doc.correo = email;
+        if (telefono) doc.telefono = telefono;
+        if (rol === 'monitor') doc.codigoMonitor = codigo;
+        // El perfil y el gasto del código de monitor van juntos: o se hacen las dos cosas o ninguna.
+        const b = F.writeBatch(db);
+        b.set(F.doc(db, 'usuarios', user.uid), doc);
+        if (rol === 'monitor') b.update(F.doc(db, 'codigoMonitor', codigo), { usadoPor: user.uid, usado: F.serverTimestamp() });
+        // El alumno se apunta en la lista de alumnos del club, de la que sus padres lo eligen.
+        if (rol === 'alumno') b.set(F.doc(db, 'alumnos', clave), { nombre, uid: user.uid });
+        try { await b.commit(); }
+        catch (e) { await user.delete().catch(() => A.signOut(auth)); throw rol === 'monitor' ? { mensaje: 'Ese código de monitor no es válido o ya se ha usado. Pide uno nuevo.' } : e; }
+        yo = { uid: user.uid, rol, nombre, ...doc, creado: undefined, telefono, chats: [], admin: user.uid === adminUid }; cbU(yo);
+      } finally { ocupado = false; }
+    },
+    salir: () => A.signOut(auth),
+    oirPlan: cb => F.onSnapshot(F.doc(db, 'planes', 'viernes'), s => cb(s.exists() ? s.data() : null), () => cb(null)),
+    guardarPlan: p => F.setDoc(F.doc(db, 'planes', 'viernes'), { ...p, editadoPor: yo.uid, editado: F.serverTimestamp() }),
+    oirMensajes: (ruta, cb) => F.onSnapshot(F.query(F.collection(db, ...ruta, 'mensajes'), F.orderBy('creado'), F.limitToLast(300)),
+      s => cb(s.docs.map(d => { const x = datos(d); return { ...x, id: d.id, creado: ms(x.creado) }; })), () => cb([])),
+    borrarMensaje: (ruta, id) => F.deleteDoc(F.doc(db, ...ruta, 'mensajes', id)),
+    async borrarChat(id, codigo) { const b = F.writeBatch(db); b.delete(F.doc(db, 'chats', id)); if (codigo) b.delete(F.doc(db, 'codigos', codigo)); await b.commit(); },
+    oirUsuarios: cb => F.onSnapshot(F.collection(db, 'usuarios'), s => cb(s.docs.map(d => { const x = datos(d); return { id: d.id, ...x, creado: ms(x.creado) }; })), () => cb([])),
+    cambiarUsuario: (id, c) => F.updateDoc(F.doc(db, 'usuarios', id), c),
+    async borrarUsuario(id) {
+      const s = await F.getDoc(F.doc(db, 'usuarios', id)), u = s.data() || {}, b = F.writeBatch(db);
+      b.delete(F.doc(db, 'usuarios', id));
+      if (u.rol === 'alumno') b.delete(F.doc(db, 'alumnos', u.clave || claveDeNombre(u.nombre)));
+      await b.commit();
+    },
+    oirCodigosMonitor: cb => F.onSnapshot(F.collection(db, 'codigoMonitor'), s => cb(s.docs.map(d => ({ id: d.id, ...datos(d) }))), () => cb([])),
+    crearCodigoMonitor: (c, para = '') => F.setDoc(F.doc(db, 'codigoMonitor', c), { creado: F.serverTimestamp(), para }),
+    async solicitarCodigo(o) {
+      await F.addDoc(F.collection(db, 'solicitudesMonitor'), { ...o, creado: F.serverTimestamp(), estado: 'pendiente' });
+    },
+    oirSolicitudes: cb => F.onSnapshot(F.query(F.collection(db, 'solicitudesMonitor'), F.orderBy('creado', 'desc')),
+      s => cb(s.docs.map(d => { const x = datos(d); return { id: d.id, ...x, creado: ms(x.creado) }; })), () => cb([])),
+    async atenderSolicitud(id, codigo, para) {
+      const b = F.writeBatch(db);
+      b.set(F.doc(db, 'codigoMonitor', codigo), { creado: F.serverTimestamp(), para, solicitud: id });
+      b.update(F.doc(db, 'solicitudesMonitor', id), { estado: 'atendida', codigo });
+      await b.commit();
+    },
+    borrarSolicitud: id => F.deleteDoc(F.doc(db, 'solicitudesMonitor', id)),
+    estadoSolicitud: (id, estado) => F.updateDoc(F.doc(db, 'solicitudesMonitor', id), { estado, revisada: F.serverTimestamp() }),
+    oirMiembros: (id, cb) => F.onSnapshot(F.collection(db, 'chats', id, 'miembros'), s => cb(s.docs.map(d => ({ id: d.id, ...datos(d) }))), () => cb([])),
+    borrarCodigoMonitor: c => F.deleteDoc(F.doc(db, 'codigoMonitor', c)),
+    // nuevo: datos del chat privado cuando es el primer mensaje (el chat se crea junto con él).
+    async enviar(ruta, texto, nuevo) {
+      const b = F.writeBatch(db);
+      b.set(F.doc(F.collection(db, ...ruta, 'mensajes')), { autor: yo.uid, nombre: yo.nombre, rol: yo.rol, texto, creado: F.serverTimestamp() });
+      const cab = { ultimo: texto.slice(0, 90), actualizado: F.serverTimestamp() };
+      if (nuevo) b.set(F.doc(db, ...ruta), { ...nuevo, ...cab, creado: F.serverTimestamp() });
+      else b.set(F.doc(db, ...ruta), cab, { merge: true });
+      await b.commit();
+    },
+    oirPrivados(cb) {
+      const col = F.collection(db, 'privados');
+      const q = yo.admin ? col : F.query(col, F.where(yo.rol === 'monitor' ? 'monitor' : 'persona', '==', yo.uid));
+      return F.onSnapshot(q, s => cb(s.docs.map(d => { const x = datos(d); return { id: d.id, ...x, actualizado: ms(x.actualizado) }; }).sort((a, b) => b.actualizado - a.actualizado)), () => cb([]));
+    },
+    oirAsistencia(fecha, claves, cb) {
+      const col = F.collection(db, 'asistencia', fecha, 'respuestas');
+      const fila = d => { const x = datos(d); return { ...x, actualizado: ms(x.actualizado) }; };
+      if (!claves) return F.onSnapshot(col, s => cb(Object.fromEntries(s.docs.map(d => [d.id, fila(d)]))), () => cb({}));
+      const res = {}, offs = claves.map(k => F.onSnapshot(F.doc(col, k), d => { if (d.exists()) res[k] = fila(d); else delete res[k]; cb({ ...res }); }, () => {}));
+      if (!claves.length) cb({});
+      return () => offs.forEach(f => f());
+    },
+    marcar: (fecha, clave, nombre, va) => F.setDoc(F.doc(db, 'asistencia', fecha, 'respuestas', clave), { nombre, va, por: yo.uid, porNombre: yo.nombre, porRol: yo.rol, actualizado: F.serverTimestamp() }),
+    // Avisos con la app cerrada: este dispositivo guarda su «dirección de avisos» (token de Firebase Cloud Messaging) en push/{uid}.
+    async activarPush(reg) {
+      const M = await import(V + 'firebase-messaging.js');
+      if (!(await M.isSupported().catch(() => false))) return '';
+      const token = await M.getToken(M.getMessaging(app), { serviceWorkerRegistration: reg });
+      if (!token) return '';
+      // Como mucho 8 dispositivos por persona: se quedan los que se han renovado hace menos.
+      const ref = F.doc(db, 'push', yo.uid), sn = await F.getDoc(ref).catch(() => null);
+      const tokens = { ...(sn?.exists() ? sn.data().tokens || {} : {}), [token]: Date.now() };
+      await F.setDoc(ref, { tokens: Object.fromEntries(Object.entries(tokens).sort((a, b) => b[1] - a[1]).slice(0, 8)), actualizado: F.serverTimestamp() });
+      return token || '';
+    },
+    async quitarPush(token) {
+      await F.updateDoc(F.doc(db, 'push', yo.uid), new F.FieldPath('tokens', token), F.deleteField(), 'actualizado', F.serverTimestamp()).catch(() => {});
+      const M = await import(V + 'firebase-messaging.js'); await M.deleteToken(M.getMessaging(app)).catch(() => {});
+    },
+    async guardarHijos(hijos) { const c = { hijos, hijosClaves: hijos.map(hijoClave) }; await F.updateDoc(F.doc(db, 'usuarios', yo.uid), c); Object.assign(yo, c); },
+    oirAlumnos: cb => F.onSnapshot(F.collection(db, 'alumnos'), s => cb(s.docs.map(d => ({ clave: d.id, nombre: datos(d).nombre }))), () => cb([])),
+    // Apunta a un alumno en la lista (él mismo, o un monitor a los que ya tenían cuenta).
+    apuntarAlumno: (clave = yo.clave, nombre = yo.nombre, uid = yo.uid) => F.setDoc(F.doc(db, 'alumnos', clave), { nombre, uid }),
+    async ponerClave(clave) { await F.updateDoc(F.doc(db, 'usuarios', yo.uid), { clave }); yo.clave = clave; },
+    oirPersonas: cb => F.onSnapshot(F.query(F.collection(db, 'usuarios'), F.where('rol', 'in', ['padre', 'alumno'])), s => cb(s.docs.map(d => ({ id: d.id, ...datos(d) }))), () => cb([])),
+    async crearChat(nombre) {
+      let codigo = nuevoCodigo();
+      while ((await F.getDoc(F.doc(db, 'codigos', codigo))).exists()) codigo = nuevoCodigo();
+      const ref = F.doc(F.collection(db, 'chats')), b = F.writeBatch(db);
+      b.set(ref, { nombre, codigo, creador: yo.uid, creado: F.serverTimestamp(), actualizado: F.serverTimestamp(), ultimo: '' });
+      b.set(F.doc(db, 'codigos', codigo), { chatId: ref.id, nombre });
+      await b.commit();
+      return { id: ref.id, codigo };
+    },
+    oirChats(cb) {
+      if (yo.rol === 'monitor') return F.onSnapshot(F.query(F.collection(db, 'chats'), F.orderBy('actualizado', 'desc')),
+        s => cb(s.docs.map(d => { const x = datos(d); return { id: d.id, ...x, actualizado: ms(x.actualizado) }; })), () => cb([]));
+      return F.onSnapshot(F.doc(db, 'usuarios', yo.uid), s => { yo.chats = s.data()?.chats || []; cb(yo.chats); }, () => cb([]));
+    },
+    async unirse(codigo) {
+      const s = await F.getDoc(F.doc(db, 'codigos', codigo));
+      if (!s.exists()) throw { mensaje: 'Ese código no existe. Revisa que esté bien escrito.' };
+      const { chatId, nombre } = s.data(), b = F.writeBatch(db);
+      b.set(F.doc(db, 'chats', chatId, 'miembros', yo.uid), { codigo, nombre: yo.nombre, telefono: yo.telefono || '', creado: F.serverTimestamp() });
+      b.update(F.doc(db, 'usuarios', yo.uid), { chats: F.arrayUnion({ id: chatId, nombre }) });
+      await b.commit();
+      return { id: chatId, nombre };
+    }
+  };
+}
+
+/* ---------- Interfaz ---------- */
+const S = { yo: null, rolSel: null, modo: 'entrar', tab: 'plan', chat: null, editando: false, plan: null, nuevo: null };
+let B, off = [];
+const main = $('#main'), nav = $('#nav');
+const limpiar = () => { off.forEach(f => f && f()); off = []; };
+const escuchar = f => off.push(f);
+
+function pintar() {
+  limpiar();
+  main.scrollTop = 0;
+  if (!S.yo) { $('#yo').innerHTML = ''; nav.hidden = true; $('#toast')?.remove(); document.title = 'Club Zarco'; return vLogin(); }
+  $('#yo').innerHTML = `<div class="yo"><div><b>${esc(S.yo.nombre)}</b><span>${S.yo.admin ? 'Administrador' : ROLES[S.yo.rol].n}</span></div><button class="salir campana" id="campana" aria-label="Avisos">${I.campana}</button><button class="salir" id="salir">Salir</button></div>`;
+  $('#campana').onclick = verAvisos; renovarAvisos();
+  $('#salir').onclick = () => B.salir();
+  if (S.yo.bloqueado && !S.yo.admin) { nav.hidden = true; main.innerHTML = `<div class="vacio">${I.admin}<h2>Cuenta bloqueada</h2><p>El administrador del club ha bloqueado esta cuenta. Si crees que es un error, habla con los monitores.</p></div>`; return; }
+  const tabs = tabsDe(S.yo);
+  if (!tabs.some(t => t[0] === S.tab)) S.tab = 'plan';
+  nav.hidden = false;
+  nav.innerHTML = tabs.map(([k, n, ic]) => `<button data-tab="${k}" class="${k === S.tab ? 'on' : ''}">${ic}${n}${k === 'solicitudes' ? '<span class="badge" id="badge" hidden></span>' : ''}</button>`).join('');
+  if (S.yo.admin) escuchar(B.oirSolicitudes(avisoAdmin));
+  if (S.chat) return vChat();
+  ({ plan: vPlan, mensajes: vMensajes, privados: vPrivados, chats: vChatsPadre, familias: vFamilias, solicitudes: vSolicitudes, admin: vAdmin })[S.tab]();
+}
+// Aviso al administrador de solicitudes de código pendientes: número en la pestaña Admin, título de la pestaña del navegador y un aviso flotante.
+const vistas = new Set();
+function avisoAdmin(xs) {
+  const pend = xs.filter(x => x.estado === 'pendiente'), n = pend.length, b = $('#badge');
+  if (b) { b.hidden = !n; b.textContent = n; }
+  document.title = n ? `(${n}) Club Zarco` : 'Club Zarco';
+  let t = $('#toast');
+  const nuevas = pend.filter(x => !vistas.has(x.id));
+  const aqui = S.tab === 'solicitudes';
+  if (!nuevas.length || aqui) { if (aqui) pend.forEach(x => vistas.add(x.id)); if (t && (!n || aqui)) t.remove(); return; }
+  if (!t) { t = document.createElement('div'); t.id = 'toast'; t.setAttribute('role', 'status'); document.body.append(t); }
+  t.innerHTML = `<span>${I.admin}</span><p><b>${n === 1 ? 'Nueva solicitud de código' : `${n} solicitudes de código`}</b>${esc(nuevas.length === 1 ? nuevas[0].nombre + ' quiere ser monitor' : 'Hay personas esperando su código de monitor')}</p><button class="btn" id="t-ver">Ver</button><button class="t-x" id="t-x" aria-label="Cerrar aviso">×</button>`;
+  $('#t-ver').onclick = () => { S.tab = 'solicitudes'; S.filtroSol = 'pendiente'; S.chat = null; S.editando = false; t.remove(); pintar(); };
+  $('#t-x').onclick = () => { pend.forEach(x => vistas.add(x.id)); t.remove(); };
+}
+
+nav.onclick = e => { const b = e.target.closest('[data-tab]'); if (!b) return; S.tab = b.dataset.tab; S.chat = null; S.editando = false; S.nuevo = null; pintar(); };
+
+function vLogin() {
+  const r = S.rolSel, alta = S.modo === 'alta';
+  if (r === 'monitor' && S.modo === 'solicitar') return vSolicitar();
+  main.innerHTML = `<section class="login">
+    <h1>Bienvenido al club</h1><p>Elige cómo entras para ver el plan de este viernes.</p>
+    <div class="roles">${Object.entries(ROLES).map(([k, o]) => `<button class="rol ${k === r ? 'on' : ''}" data-rol="${k}" aria-pressed="${k === r}"><span class="ic">${I[k]}</span><b>${o.n}</b><span>${o.d}</span></button>`).join('')}</div>
+    ${r ? `<form class="form" id="f-login" novalidate>
+      <div class="seg"><button type="button" data-modo="entrar" class="${alta ? '' : 'on'}">Entrar</button><button type="button" data-modo="alta" class="${alta ? 'on' : ''}">Crear cuenta</button></div>
+      ${r === 'alumno' ? `<label for="l-nom">Nombre</label><input id="l-nom" autocomplete="given-name" maxlength="40" required>
+      <label for="l-ape">Apellidos</label><input id="l-ape" autocomplete="family-name" maxlength="60" required>`
+      : `${alta ? `<label for="l-nombre">Nombre y apellidos</label><input id="l-nombre" autocomplete="name" required>` : ''}
+      <label for="l-email">Correo electrónico</label><input id="l-email" type="email" autocomplete="email" required>`}
+      ${alta && r === 'padre' ? `<label for="l-tel">Teléfono</label><input id="l-tel" type="tel" autocomplete="tel" inputmode="tel" maxlength="20" placeholder="600 000 000" required><p class="ayuda">Para que los monitores puedan llamarte si hace falta. Solo lo ven ellos.</p>` : ''}
+      <label for="l-pass">Contraseña</label><input id="l-pass" type="password" autocomplete="${alta ? 'new-password' : 'current-password'}" required minlength="6">
+      ${alta && r === 'monitor' ? `<label for="l-cod">Código de monitor</label><input id="l-cod" autocomplete="off" required><p class="ayuda">Cada código sirve para una sola cuenta. <button type="button" class="enlace" id="l-pedir">¿No tienes código? Pídelo aquí</button></p>` : ''}
+      <p class="error" id="l-err" role="alert"></p>
+      <button class="btn ancho" id="l-ok">${alta ? 'Crear cuenta' : 'Entrar'} como ${ROLES[r].n.toLowerCase()}</button>
+      ${r === 'alumno' ? `<p class="ayuda">${alta ? 'Escribe tu nombre y apellidos tal cual: los necesitarás, con la contraseña, cada vez que entres.' : 'Escribe tu nombre y apellidos igual que cuando creaste la cuenta.'}</p>` : ''}
+      ${B.demo ? '<p class="ayuda">Modo de prueba: vale cualquier dato.</p>' : ''}
+    </form>` : ''}
+  </section>`;
+  main.querySelectorAll('[data-rol]').forEach(b => b.onclick = () => { S.rolSel = b.dataset.rol; vLogin(); ($('#l-email') || $('#l-nom'))?.focus(); });
+  main.querySelectorAll('[data-modo]').forEach(b => b.onclick = () => { S.modo = b.dataset.modo; vLogin(); });
+  const pd = $('#l-pedir'); if (pd) pd.onclick = () => { S.modo = 'solicitar'; S.enviada = false; vLogin(); };
+  const f = $('#f-login'); if (!f) return;
+  f.onsubmit = async e => {
+    e.preventDefault();
+    const v = id => ($('#' + id)?.value || '').trim(), err = $('#l-err'), ok = $('#l-ok');
+    const alu = r === 'alumno', pass = $('#l-pass').value;
+    const usuario = alu ? usuarioAlumno(v('l-nom'), v('l-ape')) : '';
+    const email = alu ? `${usuario}@${DOMINIO_ALUMNOS}` : v('l-email');
+    const nombre = alu ? `${v('l-nom')} ${v('l-ape')}`.replace(/\s+/g, ' ') : v('l-nombre');
+    if (alu && (v('l-nom').length < 2 || v('l-ape').length < 2)) return err.textContent = 'Escribe tu nombre y tus apellidos.';
+    if (!alu && alta && nombre.length < 2) return err.textContent = 'Escribe tu nombre.';
+    if (!alu && !email) return err.textContent = 'Escribe tu correo.';
+    if (!pass) return err.textContent = 'Escribe tu contraseña.';
+    if (alta && r === 'monitor' && !v('l-cod')) return err.textContent = 'Escribe el código de monitor.';
+    if (alta && r === 'padre' && !telOk(v('l-tel'))) return err.textContent = 'Escribe un teléfono de contacto (al menos 9 cifras).';
+    ok.disabled = true; err.textContent = '';
+    try {
+      if (alta) await B.registrar({ rol: r, nombre, email, usuario, clave: alu ? claveNino(v('l-nom'), v('l-ape')) : '', pass, codigo: v('l-cod').toUpperCase(), telefono: r === 'padre' ? limpiaTel(v('l-tel')) : '' });
+      else await B.entrar(email, pass, r);
+    } catch (x) {
+      err.textContent = alu && x?.code === 'auth/email-already-in-use' ? 'Ya hay un alumno con ese nombre y apellidos. Si eres tú, pulsa Entrar; si no, añade tu segundo apellido.'
+        : alu && ['auth/invalid-credential', 'auth/user-not-found', 'auth/wrong-password'].includes(x?.code) ? 'El nombre, los apellidos o la contraseña no son correctos.' : msgErr(x);
+      ok.disabled = false;
+    }
+  };
+}
+
+function vSolicitar() {
+  main.innerHTML = `<section class="login">
+    <h1>Pedir código de monitor</h1>
+    ${S.enviada ? `<div class="form"><h2 style="font-size:24px;margin-bottom:8px">Solicitud enviada</h2><p style="margin:0">Al administrador del club le ha llegado un aviso. Cuando la revise te mandará tu código por correo o WhatsApp. Con él podrás crear tu cuenta de monitor.</p>
+      <button class="btn ancho" id="s-vol">Volver</button></div>` : `
+    <p>El administrador del club recibirá tu solicitud y te mandará un código para crear tu cuenta. Cada código sirve una sola vez.</p>
+    <form class="form" id="f-sol" novalidate>
+      <label for="s-nombre" style="margin-top:0">Nombre y apellidos</label><input id="s-nombre" autocomplete="name" maxlength="80">
+      <label for="s-correo">Correo electrónico</label><input id="s-correo" type="email" autocomplete="email" maxlength="120">
+      <label for="s-tel">Teléfono</label><input id="s-tel" type="tel" autocomplete="tel" inputmode="tel" maxlength="20" placeholder="600 000 000">
+      <label for="s-msg">Mensaje (opcional)</label><textarea id="s-msg" rows="3" maxlength="500" placeholder="Por ejemplo: con qué grupo vas a estar"></textarea>
+      <p class="error" id="s-err" role="alert"></p>
+      <button class="btn ancho" id="s-ok">Enviar solicitud</button>
+      <button type="button" class="btn claro ancho" id="s-vol" style="margin-top:8px">Volver</button>
+    </form>`}
+  </section>`;
+  $('#s-vol').onclick = () => { S.modo = 'alta'; vLogin(); };
+  const f = $('#f-sol'); if (!f) return;
+  f.onsubmit = async e => {
+    e.preventDefault();
+    const v = id => $('#' + id).value.trim(), err = $('#s-err');
+    const o = { nombre: v('s-nombre'), correo: v('s-correo'), telefono: limpiaTel(v('s-tel')), mensaje: v('s-msg') };
+    if (o.nombre.length < 2) return err.textContent = 'Escribe tu nombre.';
+    if (!correoOk(o.correo)) return err.textContent = 'Escribe un correo válido: ahí te llegará el código.';
+    if (!telOk(o.telefono)) return err.textContent = 'Escribe tu teléfono (al menos 9 cifras).';
+    $('#s-ok').disabled = true;
+    try { await B.solicitarCodigo(o); S.enviada = true; vSolicitar(); }
+    catch (x) { err.textContent = msgErr(x); $('#s-ok').disabled = false; }
+  };
+}
+
+// Asistencia al plan: se escucha aparte del plan para no perderla cuando el plan se vuelve a pintar.
+const AS = { fecha: null, listo: false, off: null, resp: {}, ninos: null, offN: null, offA: null, alumnos: null, nuevas: 0, filtro: '', sincro: false };
+function cortarAsistencia() { AS.off?.(); AS.offN?.(); AS.offA?.(); Object.assign(AS, { listo: false, off: null, offN: null, offA: null, resp: {}, ninos: null }); }
+function asistencia(fecha) {
+  if (AS.listo && AS.fecha === fecha) return pintaAsis();
+  cortarAsistencia(); AS.fecha = fecha; AS.listo = true;
+  const rol = S.yo.rol, mon = rol === 'monitor';
+  if (fecha) {
+    const claves = mon ? null : rol === 'padre' ? (S.yo.hijosClaves || []) : [S.yo.clave || claveDeNombre(S.yo.nombre)];
+    AS.off = B.oirAsistencia(fecha, claves, r => { AS.resp = r; pintaAsis(); });
+  }
+  if (rol === 'padre') AS.offA = B.oirAlumnos(l => { AS.alumnos = l.sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')); pintaAsis(); });
+  if (mon) AS.offN = B.oirPersonas(us => {
+    const m = new Map();
+    us.filter(u => u.rol === 'alumno').forEach(u => m.set(u.clave || claveDeNombre(u.nombre), u.nombre));
+    us.filter(u => u.rol === 'padre').forEach(u => (u.hijos || []).forEach(h => { const k = hijoClave(h); if (!m.has(k)) m.set(k, hijoNombre(h)); }));
+    AS.ninos = m; pintaAsis();
+    // Los alumnos que se registraron antes de existir la lista se apuntan solos la primera vez que un monitor abre el plan.
+    if (!AS.sincro) { AS.sincro = true; us.filter(u => u.rol === 'alumno').forEach(u => B.apuntarAlumno(u.clave || claveDeNombre(u.nombre), u.nombre, u.id).catch(() => {})); }
+  });
+  escuchar(cortarAsistencia);
+  pintaAsis();
+}
+// El alumno se asegura de estar en la lista del club (una vez por sesión).
+let alumnoApuntado = false;
+function apuntarme() {
+  if (alumnoApuntado || S.yo.rol !== 'alumno') return; alumnoApuntado = true;
+  const k = S.yo.clave || claveDeNombre(S.yo.nombre);
+  (S.yo.clave ? Promise.resolve() : B.ponerClave(k)).then(() => B.apuntarAlumno(k, S.yo.nombre, S.yo.uid)).catch(() => { alumnoApuntado = false; });
+}
+const botonesVa = (k, nombre, r) => `<div class="va" role="group" aria-label="¿Va ${esc(nombre)}?"><button data-va="1" data-k="${esc(k)}" data-n="${esc(nombre)}" aria-pressed="${r?.va === true}" class="${r?.va === true ? 'si' : ''}">${S.yo.rol === 'alumno' ? 'Voy' : 'Va'}</button><button data-va="0" data-k="${esc(k)}" data-n="${esc(nombre)}" aria-pressed="${r?.va === false}" class="${r?.va === false ? 'no' : ''}">${S.yo.rol === 'alumno' ? 'No voy' : 'No va'}</button></div>`;
+function pintaAsis() {
+  const el = $('#asis'); if (!el) return;
+  const rol = S.yo.rol, R = AS.resp;
+  const quien = r => r && r.por !== S.yo.uid ? `<small>Lo marcó ${esc(r.porNombre)}${r.porRol === 'monitor' ? ' (monitor)' : ''}</small>` : '';
+  if (rol === 'alumno') {
+    // El alumno no marca: lo hacen sus padres. Aquí solo ve lo que han puesto.
+    const k = S.yo.clave || claveDeNombre(S.yo.nombre), r = R[k];
+    el.innerHTML = `<h2>¿Vienes a este plan?</h2><div class="nino"><div><b>${esc(S.yo.nombre)}</b><small>${r ? `Lo marcó ${esc(r.porNombre)}${r.porRol === 'monitor' ? ' (monitor)' : ''}` : 'Tus padres lo confirmarán desde su cuenta.'}</small></div>
+      <span class="estado-va ${r ? (r.va ? 'si' : 'no') : ''}">${r ? (r.va ? 'Vas' : 'No vas') : 'Sin confirmar'}</span></div>`;
+  } else if (rol === 'padre') {
+    // Cada hijo: desplegable con los alumnos del club y, al lado, Va / No va. «+» para otro hijo.
+    const hs = S.yo.hijos || [], L = AS.alumnos;
+    if (!hs.length && !AS.nuevas) AS.nuevas = 1;
+    const usadas = hs.map(hijoClave);
+    const opciones = (actual) => {
+      const lista = (L || []).filter(a => a.clave === actual || !usadas.includes(a.clave));
+      if (actual && !lista.some(a => a.clave === actual)) { const h = hs.find(x => hijoClave(x) === actual); lista.unshift({ clave: actual, nombre: hijoNombre(h) }); }
+      return `<option value="">${L === null ? 'Cargando alumnos…' : 'Elige a tu hijo'}</option>` + lista.map(a => `<option value="${esc(a.clave)}" ${a.clave === actual ? 'selected' : ''}>${esc(a.nombre)}</option>`).join('');
+    };
+    const fila = (h, i) => {
+      const k = h ? hijoClave(h) : '', n = h ? hijoNombre(h) : '';
+      return `<div class="nino hijo-fila"><select data-i="${i}" aria-label="Tu hijo">${opciones(k)}</select>
+        ${h && AS.fecha ? botonesVa(k, n, R[k]) : ''}
+        <button type="button" class="quita" data-quita="${i}" aria-label="Quitar">×</button>
+        ${h && R[k] && R[k].por !== S.yo.uid ? `<small class="marco">Lo marcó ${esc(R[k].porNombre)}${R[k].porRol === 'monitor' ? ' (monitor)' : ''}</small>` : ''}</div>`;
+    };
+    el.innerHTML = `<h2>${AS.fecha ? '¿Quién viene?' : 'Tus hijos'}</h2>
+      <p class="ayuda" style="margin:0 0 10px">${AS.fecha ? 'Elige a tu hijo y marca si va al plan.' : 'Elige a tu hijo. Cuando haya plan podrás marcar aquí si va.'}</p>
+      ${L && !L.length ? '<p class="ayuda">Todavía no hay alumnos con cuenta en la app. Cuando tu hijo cree la suya, aparecerá en la lista.</p>' : ''}
+      ${hs.map((h, i) => fila(h, i)).join('')}${Array.from({ length: AS.nuevas }, (_, j) => fila(null, hs.length + j)).join('')}
+      <p class="error" id="h-err" role="alert"></p>
+      <button type="button" class="enlace" id="h-mas">+ Añadir otro hijo</button>`;
+    const guardar = async lista => {
+      try { await B.guardarHijos(lista); const f = AS.fecha; AS.listo = false; asistencia(f); }
+      catch (x) { $('#h-err').textContent = msgErr(x); }
+    };
+    el.querySelectorAll('select[data-i]').forEach(sel => sel.onchange = () => {
+      const i = +sel.dataset.i, a = (L || []).find(x => x.clave === sel.value);
+      const lista = hs.slice();
+      if (!sel.value) { if (i < hs.length) lista.splice(i, 1); else return; }
+      else if (i < hs.length) lista[i] = { nombre: a ? a.nombre : hijoNombre(hs[i]), clave: sel.value };
+      else { lista.push({ nombre: a.nombre, clave: sel.value }); AS.nuevas = Math.max(0, AS.nuevas - 1); }
+      guardar(lista);
+    });
+    el.querySelectorAll('[data-quita]').forEach(b => b.onclick = () => {
+      const i = +b.dataset.quita;
+      if (i >= hs.length) { AS.nuevas = Math.max(0, AS.nuevas - 1); return pintaAsis(); }
+      confirmar(`¿Quitar a ${hijoNombre(hs[i])} de tus hijos?`, 'Quitar', () => guardar(hs.filter((_, j) => j !== i)));
+    });
+    $('#h-mas').onclick = () => { AS.nuevas++; pintaAsis(); el.querySelector('.hijo-fila:last-of-type select')?.focus(); };
+  } else {
+    const m = new Map(AS.ninos || []);
+    Object.entries(R).forEach(([k, r]) => { if (!m.has(k)) m.set(k, r.nombre); });
+    const filas = [...m].map(([k, n]) => ({ k, n, r: R[k] })).sort((a, b) => a.n.localeCompare(b.n, 'es'));
+    const van = filas.filter(f => f.r?.va === true), no = filas.filter(f => f.r?.va === false), sin = filas.filter(f => !f.r);
+    const vis = AS.filtro === 'si' ? van : AS.filtro === 'no' ? no : AS.filtro === 'sin' ? sin : filas;
+    el.innerHTML = `<h2>Asistencia</h2>
+      <div class="cuenta-asis">${[['si', 'Van', van.length], ['no', 'No van', no.length], ['sin', 'Sin responder', sin.length]].map(([k, t, n]) => `<button data-fa="${k}" class="${AS.filtro === k ? 'on' : ''} t-${k}"><b>${n}</b>${t}</button>`).join('')}</div>
+      ${filas.length ? `<div class="barra" aria-hidden="true"><i class="t-si" style="width:${van.length / filas.length * 100}%"></i><i class="t-no" style="width:${no.length / filas.length * 100}%"></i></div>` : ''}
+      ${AS.filtro ? '<button class="enlace" data-fa="" style="margin:0 0 8px">Ver todos</button>' : ''}
+      ${AS.ninos === null ? '<p class="ayuda">Cargando…</p>' : vis.length ? vis.map(f => `<div class="nino"><div><b>${esc(f.n)}</b>${f.r ? `<small>${f.r.va ? 'Va' : 'No va'} · lo marcó ${esc(f.r.porNombre)}</small>` : '<small>Sin responder</small>'}</div>${botonesVa(f.k, f.n, f.r)}</div>`).join('') : '<p class="ayuda">Nadie en este apartado.</p>'}`;
+    el.querySelectorAll('[data-fa]').forEach(b => b.onclick = () => { AS.filtro = AS.filtro === b.dataset.fa ? '' : b.dataset.fa; pintaAsis(); });
+  }
+  el.querySelectorAll('[data-va]').forEach(b => b.onclick = async () => {
+    const va = b.dataset.va === '1';
+    if (AS.resp[b.dataset.k]?.va === va) return;
+    el.querySelectorAll(`[data-k="${CSS.escape(b.dataset.k)}"]`).forEach(x => x.disabled = true);
+    try {
+      await B.marcar(AS.fecha, b.dataset.k, b.dataset.n, va);
+    } catch (x) { alertar(msgErr(x)); pintaAsis(); }
+  });
+}
+
+function vPlan() {
+  main.innerHTML = `${tarjetaAvisos()}<div id="plan"></div>`; montarTarjetaAvisos();
+  apuntarme();
+  escuchar(B.oirPlan(p => { S.plan = p; if (!S.editando) pintaPlan(); }));
+}
+function pintaPlan() {
+  const el = $('#plan'); if (!el) return;
+  const p = S.plan, mon = S.yo.rol === 'monitor';
+  if (!p) {
+    el.innerHTML = `<div class="vacio">${I.plan}<h2>Aún no hay plan</h2><p>${mon ? 'Prepara el plan de este viernes para que lo vean familias y alumnos.' : 'Los monitores todavía no han publicado el plan de este viernes. Vuelve a mirar pronto.'}</p>
+      ${mon ? '<button class="btn" id="editar" style="margin-top:16px">Crear el plan</button>' : ''}</div>
+      ${S.yo.rol === 'padre' ? '<section class="bloque asis" id="asis"></section>' : ''}`;
+  } else {
+    const f = deYmd(p.fecha), hoy = deYmd(ymd(new Date())), dias = Math.round((f - hoy) / 864e5);
+    const chip = dias === 0 ? '¡Es hoy!' : dias === 1 ? 'Es mañana' : dias > 1 ? `Faltan ${dias} días` : 'Plan pasado';
+    const llevar = String(p.llevar || '').split('\n').map(s => s.trim()).filter(Boolean);
+    el.innerHTML = `<section class="hero">
+        <span class="chip">${chip}</span>
+        <p class="fecha">${esc(f.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }))}</p>
+        <h1>${esc(p.titulo)}</h1>
+        ${p.lugar ? `<p class="lugar">${I.lugar}${esc(p.lugar)}</p>` : ''}
+      </section>
+      <div class="horas"><div><span>Quedamos</span><b>${esc(p.quedada || '--:--')}</b></div><i></i><div><span>Recogida</span><b>${esc(p.recogida || '--:--')}</b></div></div>
+      <section class="bloque asis" id="asis"></section>
+      ${p.descripcion ? `<section class="bloque"><h2>Qué vamos a hacer</h2><p>${esc(p.descripcion)}</p></section>` : ''}
+      ${llevar.length ? `<section class="bloque"><h2>Qué llevar</h2><ul class="llevar">${llevar.map(x => `<li>${esc(x)}</li>`).join('')}</ul></section>` : ''}
+      ${p.precio ? `<section class="bloque"><div class="precio"><span>Precio</span><b>${esc(p.precio)}</b></div></section>` : ''}
+      <div class="acciones">${mon ? '<button class="btn ancho" id="editar">Editar el plan</button>' : ''}</div>`;
+  }
+  if (p) asistencia(p.fecha); else if (S.yo.rol === 'padre') asistencia(null);
+  const ed = $('#editar'); if (ed) ed.onclick = () => { S.editando = true; pintaEditor(); };
+}
+function pintaEditor() {
+  const p = S.plan || { fecha: proxViernes(), quedada: '17:30', recogida: '20:00' }, el = $('#plan');
+  const campo = (id, et, tipo = 'text', extra = '') => `<label for="p-${id}">${et}</label><input id="p-${id}" type="${tipo}" value="${esc(p[id] || '')}" ${extra}>`;
+  el.innerHTML = `<form class="editor" id="f-plan" novalidate>
+    <h2>Plan del viernes</h2><p class="ayuda">Lo verán todas las familias y los alumnos en cuanto lo guardes.</p>
+    ${campo('titulo', 'Título del plan', 'text', 'placeholder="Por ejemplo: Tarde de cine y palomitas" required')}
+    <div class="fila">${campo('fecha', 'Fecha', 'date')}${campo('quedada', 'Hora de quedada', 'time')}${campo('recogida', 'Hora de recogida', 'time')}</div>
+    ${campo('lugar', 'Lugar de quedada')}
+    <label for="p-descripcion">Qué vamos a hacer</label><textarea id="p-descripcion" rows="4">${esc(p.descripcion || '')}</textarea>
+    <label for="p-llevar">Qué llevar (una cosa por línea)</label><textarea id="p-llevar" rows="4">${esc(p.llevar || '')}</textarea>
+    ${campo('precio', 'Precio', 'text', 'placeholder="Gratis, 3 €…"')}
+    <p class="error" id="p-err" role="alert"></p>
+    <div class="botones"><button class="btn" id="p-ok">Guardar y publicar</button><button type="button" class="btn claro" id="p-no">Cancelar</button></div>
+  </form>`;
+  $('#p-no').onclick = () => { S.editando = false; pintaPlan(); };
+  $('#f-plan').onsubmit = async e => {
+    e.preventDefault();
+    const n = {}; ['titulo', 'fecha', 'quedada', 'recogida', 'lugar', 'descripcion', 'llevar', 'precio'].forEach(k => n[k] = $('#p-' + k).value.trim());
+    if (!n.titulo) return $('#p-err').textContent = 'Ponle un título al plan.';
+    if (!n.fecha) return $('#p-err').textContent = 'Elige la fecha.';
+    $('#p-ok').disabled = true;
+    try { await B.guardarPlan(n); S.editando = false; S.plan = n; pintaPlan(); main.scrollTop = 0; }
+    catch (x) { $('#p-err').textContent = msgErr(x); $('#p-ok').disabled = false; }
+  };
+}
+
+function lista(items, vacio, extra = () => '') {
+  if (!items.length) return `<p class="vacio">${vacio}</p>`;
+  return `<ul class="lista">${items.map(c => `<li><button data-id="${esc(c.id)}"><span class="av">${ini(c.nombre)}</span><b>${esc(c.nombre)}</b><em>${extra(c)}</em><small>${esc(c.ultimo || 'Sin mensajes todavía')}</small></button></li>`).join('')}</ul>`;
+}
+const abrirDesde = (items, sub) => main.querySelectorAll('.lista [data-id]').forEach(b => b.onclick = () => {
+  const c = items.find(x => x.id === b.dataset.id); S.chat = { ruta: [sub.col, c.id], titulo: c.nombre, sub: sub.txt(c), codigo: c.codigo }; pintar();
+});
+
+function vChatsPadre() {
+  main.innerHTML = `<section class="seccion"><h1>Chats</h1><p>Habla con los monitores y las demás familias de tu grupo.</p></section>
+    <div class="caja"><form id="f-unir" novalidate><label for="u-cod" style="margin-top:0;flex-basis:100%">Entrar en un chat con su código</label>
+      <input id="u-cod" maxlength="6" autocomplete="off" autocapitalize="characters" placeholder="Ej. ZK4P7Q" style="text-transform:uppercase;letter-spacing:.1em">
+      <button class="btn">Entrar</button><p class="error" id="u-err" role="alert" style="flex-basis:100%"></p></form></div>
+    <div id="lst"></div>`;
+  $('#f-unir').onsubmit = async e => {
+    e.preventDefault();
+    const c = $('#u-cod').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (c.length !== 6) return $('#u-err').textContent = 'El código tiene 6 letras y números.';
+    try { const r = await B.unirse(c); S.chat = { ruta: ['chats', r.id], titulo: r.nombre, sub: 'Chat de familias y monitores' }; pintar(); }
+    catch (x) { $('#u-err').textContent = msgErr(x); }
+  };
+  escuchar(B.oirChats(items => {
+    $('#lst').innerHTML = lista(items, 'Aún no estás en ningún chat. Pide el código a los monitores de tu grupo.', c => cuando(c.actualizado));
+    abrirDesde(items, { col: 'chats', txt: () => 'Chat de familias y monitores' });
+  }));
+}
+
+function vFamilias() {
+  main.innerHTML = `<section class="seccion"><h1>Chats con familias</h1><p>Crea un chat por grupo y pasa su código a los padres para que entren.</p></section>
+    <div id="nuevo"></div>
+    <div class="caja"><form id="f-chat" novalidate><label for="c-nom" style="margin-top:0;flex-basis:100%">Nuevo chat</label>
+      <input id="c-nom" maxlength="60" placeholder="Ej. Familias 2º ESO"><button class="btn">Crear</button>
+      <p class="error" id="c-err" role="alert" style="flex-basis:100%"></p></form></div>
+    <div id="lst"></div>`;
+  const pintaNuevo = () => {
+    const n = S.nuevo; if (!n) return $('#nuevo').innerHTML = '';
+    $('#nuevo').innerHTML = `<div class="nuevo"><p>Código del chat «${esc(n.nombre)}»</p><div class="codigo">${esc(n.codigo)}</div><p>Mándaselo a las familias: lo escriben en la pestaña Chats.</p>
+      <div class="botones" style="justify-content:center"><button class="btn" id="n-copia">Copiar código</button><button class="btn claro" id="n-ok">Hecho</button></div></div>`;
+    $('#n-copia').onclick = async e => { try { await navigator.clipboard.writeText(n.codigo); e.target.textContent = 'Copiado'; } catch { e.target.textContent = 'Cópialo a mano'; } };
+    $('#n-ok').onclick = () => { S.nuevo = null; pintaNuevo(); };
+  };
+  pintaNuevo();
+  $('#f-chat').onsubmit = async e => {
+    e.preventDefault();
+    const nombre = $('#c-nom').value.trim();
+    if (!nombre) return $('#c-err').textContent = 'Ponle un nombre al chat.';
+    try { const r = await B.crearChat(nombre); S.nuevo = { nombre, codigo: r.codigo }; $('#c-nom').value = ''; $('#c-err').textContent = ''; pintaNuevo(); }
+    catch (x) { $('#c-err').textContent = msgErr(x); }
+  };
+  escuchar(B.oirChats(items => {
+    $('#lst').innerHTML = lista(items, 'Todavía no has creado ningún chat.', c => `<span class="cod">${esc(c.codigo)}</span>`);
+    abrirDesde(items, { col: 'chats', txt: c => 'Código ' + c.codigo });
+  }));
+}
+
+// Abre el chat privado de un monitor con una persona (si aún no existe, se crea con el primer mensaje).
+function abrirPrivado(c, existe) {
+  const mon = S.yo.rol === 'monitor', yoMon = c.monitor === S.yo.uid;
+  S.chat = { ruta: ['privados', c.id], titulo: yoMon || !mon ? (yoMon ? c.personaNombre : c.monitorNombre) : `${c.monitorNombre} → ${c.personaNombre}`,
+    sub: yoMon ? `Privado con ${c.personaRol === 'padre' ? 'familia' : 'alumno'}` : mon ? 'Privado de otro monitor (lo ves como administrador)' : 'Mensaje privado de tu monitor',
+    nuevo: existe ? null : { monitor: c.monitor, monitorNombre: c.monitorNombre, persona: c.persona, personaNombre: c.personaNombre, personaRol: c.personaRol } };
+  pintar();
+}
+function listaPrivados(items, vacio) {
+  if (!items.length) return `<div class="vacio">${I.chat}<p>${vacio}</p></div>`;
+  return `<ul class="lista">${items.map(c => {
+    const yoMon = c.monitor === S.yo.uid, nombre = S.yo.rol !== 'monitor' ? c.monitorNombre : yoMon ? c.personaNombre : `${c.monitorNombre} → ${c.personaNombre}`;
+    const etq = S.yo.rol !== 'monitor' ? 'Monitor' : c.personaRol === 'padre' ? 'Familia' : 'Alumno';
+    return `<li><button data-id="${esc(c.id)}"><span class="av">${ini(yoMon ? c.personaNombre : c.monitorNombre)}</span><b>${esc(nombre)}</b><em>${cuando(c.actualizado)}</em><small><span class="etq">${etq}</span> ${esc(c.ultimo || '')}</small></button></li>`; }).join('')}</ul>`;
+}
+
+function vMensajes() {
+  main.innerHTML = `<section class="seccion"><h1>Mensajes</h1><p>Mensajes privados de los monitores. Puedes contestarles en cada conversación.</p></section><div id="lst"></div>`;
+  escuchar(B.oirPrivados(items => {
+    $('#lst').innerHTML = listaPrivados(items, 'Todavía no tienes mensajes. Cuando un monitor te escriba, aparecerá aquí.');
+    $('#lst').querySelectorAll('[data-id]').forEach(b => b.onclick = () => abrirPrivado(items.find(x => x.id === b.dataset.id), true));
+  }));
+}
+
+function vPrivados() {
+  main.innerHTML = `<section class="seccion"><h1>Privados</h1><p>Escribe por privado a una familia o a un alumno. Solo los monitores pueden empezar estas conversaciones; ellos pueden contestar.</p>
+      <button class="btn" id="pv-nuevo" style="margin-top:14px">Nuevo mensaje privado</button></section><div id="lst"></div>`;
+  let items = [];
+  escuchar(B.oirPrivados(xs => {
+    items = xs;
+    $('#lst').innerHTML = listaPrivados(xs, 'Aún no has escrito a nadie por privado.');
+    $('#lst').querySelectorAll('[data-id]').forEach(b => b.onclick = () => abrirPrivado(xs.find(x => x.id === b.dataset.id), true));
+  }));
+  $('#pv-nuevo').onclick = () => {
+    const d = document.createElement('div'); d.className = 'velo';
+    d.innerHTML = `<div class="dialogo" role="dialog" aria-modal="true" aria-label="Elegir a quién escribir"><h2 style="font-size:22px;margin-bottom:10px">¿A quién quieres escribir?</h2>
+      <input id="pv-q" placeholder="Buscar por nombre" aria-label="Buscar por nombre">
+      <div class="filtros" id="pv-f"><button data-f="" class="on">Todos</button><button data-f="padre">Familias</button><button data-f="alumno">Alumnos</button></div>
+      <ul class="miembros" id="pv-lst"><li>Cargando…</li></ul><button class="btn claro ancho" id="pv-x">Cancelar</button></div>`;
+    document.body.append(d);
+    let gente = [], f = '';
+    const pinta = () => {
+      const q = d.querySelector('#pv-q').value.trim().toLowerCase();
+      const vis = gente.filter(u => !u.bloqueado && (!f || u.rol === f) && (!q || String(u.nombre).toLowerCase().includes(q))).sort((a, b) => String(a.nombre).localeCompare(String(b.nombre), 'es'));
+      d.querySelector('#pv-lst').innerHTML = vis.length ? vis.map(u => `<li><button class="elegir" data-u="${esc(u.id)}"><span class="av">${ini(u.nombre)}</span><span><b>${esc(u.nombre)}</b><small>${u.rol === 'padre' ? 'Familia' : 'Alumno'}${u.telefono ? ' · ' + esc(u.telefono) : ''}</small></span></button></li>`).join('') : '<li>No hay nadie con ese nombre.</li>';
+    };
+    const fin = B.oirPersonas(us => { gente = us; pinta(); });
+    const cerrar = () => { fin(); d.remove(); };
+    escuchar(() => d.isConnected && cerrar());
+    d.querySelector('#pv-q').oninput = pinta;
+    d.querySelector('#pv-f').onclick = e => { const b = e.target.closest('[data-f]'); if (!b) return; f = b.dataset.f; d.querySelectorAll('#pv-f button').forEach(x => x.classList.toggle('on', x === b)); pinta(); };
+    d.querySelector('#pv-x').onclick = cerrar; d.onclick = e => { if (e.target === d) cerrar(); };
+    d.querySelector('#pv-lst').onclick = e => {
+      const b = e.target.closest('[data-u]'); if (!b) return;
+      const u = gente.find(x => x.id === b.dataset.u), id = `${S.yo.uid}_${u.id}`, ya = items.find(x => x.id === id);
+      cerrar();
+      abrirPrivado(ya || { id, monitor: S.yo.uid, monitorNombre: S.yo.nombre, persona: u.id, personaNombre: u.nombre, personaRol: u.rol }, !!ya);
+    };
+    if (matchMedia('(pointer:fine)').matches) d.querySelector('#pv-q').focus();
+  };
+}
+
+function vChat() {
+  const c = S.chat;
+  main.innerHTML = `<div class="chat">
+    <div class="chat-cab">${c.fijo ? '' : `<button class="volver" id="volver" aria-label="Volver">${I.atras}</button>`}<span class="av">${ini(c.titulo)}</span><div style="flex:1"><b>${esc(c.titulo)}</b><span>${esc(c.sub || '')}</span></div>${S.yo.rol === 'monitor' && c.ruta[0] === 'chats' ? `<button class="volver" id="ver-fam" aria-label="Familias y teléfonos" title="Familias y teléfonos">${I.grupo}</button>` : ''}${S.yo.admin && c.ruta[0] === 'chats' ? `<button class="volver" id="borrar-chat" aria-label="Borrar este chat" title="Borrar este chat">${I.borrar}</button>` : ''}</div>
+    <div class="msgs" id="msgs"></div>
+    <form class="escribir" id="f-msg"><input id="m-txt" maxlength="1000" autocomplete="off" placeholder="Escribe un mensaje" aria-label="Mensaje"><button class="btn" aria-label="Enviar">${I.enviar}</button></form>
+  </div>`;
+  main.style.overflow = 'hidden';
+  escuchar(() => { main.style.overflow = ''; });
+  const v = $('#volver'); if (v) v.onclick = () => { S.chat = null; pintar(); };
+  const box = $('#msgs');
+  box.onclick = async e => { const b = e.target.closest('[data-borra]'); if (!b) return;
+    if (b.dataset.ok !== '1') { b.dataset.ok = '1'; b.textContent = '¿Seguro?'; return; }
+    try { await B.borrarMensaje(c.ruta, b.dataset.borra); } catch (x) { alertar(msgErr(x)); } };
+  const vf = $('#ver-fam');
+  if (vf) vf.onclick = () => {
+    const d = document.createElement('div'); d.className = 'velo';
+    d.innerHTML = `<div class="dialogo" role="dialog" aria-modal="true" aria-label="Familias del chat"><h2 style="font-size:22px;margin-bottom:4px">Familias en «${esc(c.titulo)}»</h2><ul class="miembros" id="mb-lst"><li>Cargando…</li></ul><button class="btn claro ancho">Cerrar</button></div>`;
+    document.body.append(d);
+    const fin = B.oirMiembros(c.ruta[1], ms => {
+      d.querySelector('#mb-lst').innerHTML = ms.length ? ms.sort((a, b) => String(a.nombre).localeCompare(String(b.nombre), 'es')).map(m => `<li><b>${esc(m.nombre)}</b>${m.telefono
+        ? `<span><a href="tel:${esc(m.telefono.replace(/\s/g, ''))}">${esc(m.telefono)}</a> · <a target="_blank" rel="noopener" href="https://wa.me/${telWa(m.telefono)}">WhatsApp</a></span>` : '<span>Sin teléfono</span>'}</li>`).join('') : '<li>Todavía no ha entrado ninguna familia con el código.</li>';
+    });
+    const cerrar = () => { fin(); d.remove(); };
+    d.querySelector('button').onclick = cerrar; d.onclick = e => { if (e.target === d) cerrar(); };
+    escuchar(() => d.isConnected && cerrar());
+  };
+  const bc = $('#borrar-chat'); if (bc) bc.onclick = () => confirmar(`Se borrará el chat «${c.titulo}» con todos sus mensajes y su código dejará de funcionar.`, 'Borrar chat', async () => { await B.borrarChat(c.ruta[1], c.codigo); S.chat = null; pintar(); });
+  escuchar(B.oirMensajes(c.ruta, ms => {
+    const abajo = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+    let dia = '', prev = '';
+    box.innerHTML = ms.length ? ms.map(m => {
+      const d = diaTxt(m.creado), mio = m.autor === S.yo.uid, seguido = prev === m.autor && dia === d;
+      const sep = d !== dia ? `<span class="dia">${esc(d)}</span>` : '';
+      dia = d; prev = m.autor;
+      return sep + `<div class="m ${mio ? 'mio' : ''} ${seguido ? 'seguido' : ''}">${!mio && !seguido ? `<span class="de">${esc(m.nombre)} <i>· ${esc(ROLES[m.rol]?.n || '')}</i></span>` : ''}<p>${esc(m.texto)}</p><time>${S.yo.admin && m.id ? `<button class="x" data-borra="${esc(m.id)}" aria-label="Borrar mensaje">Borrar</button>` : ''}${hora(m.creado)}</time></div>`;
+    }).join('') : `<p class="aviso">${c.nuevo ? `Escribe el primer mensaje a ${esc(c.titulo)}. Lo verá en su pestaña Mensajes y podrá contestarte.` : 'Aún no hay mensajes. ¡Escribe el primero!'}</p>`;
+    if (abajo || ms.at(-1)?.autor === S.yo.uid) box.scrollTop = box.scrollHeight;
+  }));
+  box.scrollTop = box.scrollHeight;
+  $('#f-msg').onsubmit = async e => {
+    e.preventDefault();
+    const i = $('#m-txt'), t = i.value.trim(); if (!t) return;
+    i.value = '';
+    try { await B.enviar(c.ruta, t, c.nuevo); c.nuevo = null; } catch (x) { i.value = t; alertar(msgErr(x)); }
+  };
+  if (matchMedia('(pointer:fine)').matches) $('#m-txt').focus();
+}
+function confirmar(texto, boton, accion) {
+  const d = document.createElement('div'); d.className = 'velo';
+  d.innerHTML = `<div class="dialogo" role="dialog" aria-modal="true"><p></p><p class="error" role="alert"></p><div class="botones"><button class="btn peligro">${esc(boton)}</button><button class="btn claro">Cancelar</button></div></div>`;
+  d.querySelector('p').textContent = texto;
+  const [ok, no] = d.querySelectorAll('button');
+  no.onclick = () => d.remove();
+  ok.onclick = async () => { ok.disabled = true; try { await accion(); d.remove(); } catch (x) { d.querySelector('.error').textContent = msgErr(x); ok.disabled = false; } };
+  document.body.append(d); no.focus();
+}
+
+const ESTADOS = { pendiente: 'Pendientes', atendida: 'Con código', descartada: 'Descartadas', '': 'Todas' };
+function vSolicitudes() {
+  S.filtroSol ??= 'pendiente';
+  main.innerHTML = `<section class="seccion"><h1>Solicitudes</h1><p>Personas que han pedido un código de monitor. Se quedan guardadas aquí aunque las atiendas o descartes.</p>
+      <div class="filtros" id="sf">${Object.entries(ESTADOS).map(([k, n]) => `<button data-f="${k}" class="${S.filtroSol === k ? 'on' : ''}">${n} <span data-n="${k}"></span></button>`).join('')}</div></section>
+    <div id="sol-lst"></div>`;
+  let todas = [], codigos = {};
+  const sol = $('#sol-lst');
+  const pinta = () => {
+    Object.keys(ESTADOS).forEach(k => { const n = todas.filter(x => !k || x.estado === k).length; main.querySelector(`[data-n="${k}"]`).textContent = n ? `(${n})` : ''; });
+    const vis = todas.filter(x => !S.filtroSol || x.estado === S.filtroSol);
+    const tarjeta = x => {
+      const msg = `Hola ${x.nombre.split(' ')[0]}, tu código para crear la cuenta de monitor en la app del Club Zarco es ${x.codigo}. Entra en ${location.origin}, elige Monitor > Crear cuenta y escríbelo. Solo sirve una vez.`;
+      const cod = x.codigo && codigos[x.codigo], usado = cod?.usadoPor;
+      const estado = x.estado === 'pendiente' ? '<span class="est pend">Pendiente</span>' : x.estado === 'descartada' ? '<span class="est desc">Descartada</span>'
+        : usado ? '<span class="est ok">Cuenta creada</span>' : cod ? '<span class="est cod-l">Código sin usar</span>' : '<span class="est desc">Código borrado</span>';
+      return `<li class="sol ${x.estado}">
+        <div class="dat"><b>${esc(x.nombre)}</b> ${estado}<small>${esc(new Date(x.creado).toLocaleString('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }))} · <a href="mailto:${esc(x.correo)}">${esc(x.correo)}</a>${x.telefono ? ` · <a href="tel:${esc(x.telefono.replace(/\s/g, ''))}">${esc(x.telefono)}</a>` : ''}</small>${x.mensaje ? `<p>${esc(x.mensaje)}</p>` : ''}</div>
+        <div class="acc envio">${x.estado === 'pendiente' ? `<button class="btn" data-crea="${esc(x.id)}">Crear código</button><button class="btn claro" data-descarta="${esc(x.id)}">Descartar</button>`
+          : x.estado === 'descartada' ? `<button class="btn claro" data-reabre="${esc(x.id)}">Recuperar</button><button class="btn claro peligro-txt" data-quita="${esc(x.id)}" aria-label="Borrar del historial">${I.borrar}</button>`
+          : `<span class="cod">${esc(x.codigo)}</span>${usado ? '' : `<a class="btn" href="mailto:${esc(x.correo)}?subject=${encodeURIComponent('Tu código de monitor del Club Zarco')}&body=${encodeURIComponent(msg)}">Enviar por correo</a>
+            ${x.telefono ? `<a class="btn claro" target="_blank" rel="noopener" href="https://wa.me/${telWa(x.telefono)}?text=${encodeURIComponent(msg)}">WhatsApp</a>` : ''}`}<button class="btn claro peligro-txt" data-quita="${esc(x.id)}" aria-label="Borrar del historial">${I.borrar}</button>`}</div>
+      </li>`; };
+    sol.innerHTML = vis.length ? `<ul class="usuarios">${vis.map(tarjeta).join('')}</ul>`
+      : `<div class="vacio">${I.buzon}<h2>${S.filtroSol === 'pendiente' ? 'Todo al día' : 'Nada por aquí'}</h2><p>${S.filtroSol === 'pendiente' ? 'No hay solicitudes pendientes. Cuando alguien pida un código te saldrá un aviso.' : 'No hay solicitudes en este apartado.'}</p></div>`;
+  };
+  $('#sf').onclick = e => { const b = e.target.closest('[data-f]'); if (!b) return; S.filtroSol = b.dataset.f; $('#sf').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); pinta(); };
+  sol.onclick = e => {
+    const b = e.target.closest('[data-crea],[data-descarta],[data-quita],[data-reabre]'); if (!b) return;
+    const d = b.dataset, x = todas.find(y => y.id === (d.crea || d.descarta || d.quita || d.reabre)); if (!x) return;
+    if (d.crea) return confirmar(`Se creará un código de un solo uso para ${x.nombre}. Después podrás mandárselo por correo o WhatsApp.`, 'Crear código', () => B.atenderSolicitud(x.id, 'MON-' + nuevoCodigo(), x.nombre));
+    if (d.descarta) return confirmar(`La solicitud de ${x.nombre} pasará a Descartadas sin crear ningún código. Podrás recuperarla.`, 'Descartar', () => B.estadoSolicitud(x.id, 'descartada'));
+    if (d.reabre) return B.estadoSolicitud(x.id, 'pendiente').catch(z => alertar(msgErr(z)));
+    confirmar(`Se borrará del historial la solicitud de ${x.nombre}. Esto no se puede deshacer.${x.codigo && !codigos[x.codigo]?.usadoPor ? ' Su código sigue valiendo: bórralo en Admin si ya no lo quieres.' : ''}`, 'Borrar', () => B.borrarSolicitud(x.id));
+  };
+  escuchar(B.oirSolicitudes(xs => { todas = xs; pinta(); }));
+  escuchar(B.oirCodigosMonitor(cs => { codigos = Object.fromEntries(cs.map(c => [c.id, c])); pinta(); }));
+}
+
+function vAdmin() {
+  S.filtro ||= { q: '', rol: '' };
+  main.innerHTML = `<section class="seccion"><h1>Administración</h1><p>Control total del club: cuentas, roles, bloqueos y códigos de monitor.</p></section>
+    <section class="seccion" style="padding-top:6px"><h2>Personas</h2></section>
+    <div class="caja"><label for="a-q" style="margin-top:0">Buscar personas</label>
+      <input id="a-q" placeholder="Nombre o correo" value="${esc(S.filtro.q)}">
+      <div class="filtros" id="a-rol">${[['', 'Todos'], ['monitor', 'Monitores'], ['padre', 'Familias'], ['alumno', 'Alumnos'], ['bloq', 'Bloqueados']].map(([k, n]) => `<button data-f="${k}" class="${S.filtro.rol === k ? 'on' : ''}">${n}</button>`).join('')}</div></div>
+    <div id="a-cuenta" class="cuenta"></div>
+    <ul class="usuarios" id="a-lst"></ul>
+    <section class="seccion"><h2>Códigos de monitor</h2><p>Cada código sirve para crear una sola cuenta de monitor. Puedes crear uno a mano o desde la pestaña Solicitudes.</p></section>
+    <div class="caja"><form id="f-cm" novalidate><input id="cm-txt" maxlength="20" autocomplete="off" placeholder="Ej. ZARCO2026" style="text-transform:uppercase"><button class="btn">Añadir</button><button type="button" class="btn claro" id="cm-gen">Generar</button><p class="error" id="cm-err" role="alert" style="flex-basis:100%"></p></form>
+      <div class="codigos" id="cm-lst"></div></div>`;
+  let usuarios = [];
+  const pinta = () => {
+    const q = S.filtro.q.toLowerCase(), f = S.filtro.rol;
+    // Si hay dos perfiles con el mismo correo, el más viejo es de una cuenta que se borró en Firebase y se volvió a crear.
+    const antigua = u => u.correo && usuarios.some(o => o.id !== u.id && o.correo === u.correo && (o.creado || 0) > (u.creado || 0));
+    const vis = usuarios.filter(u => (!q || `${u.nombre} ${u.correo || ''}`.toLowerCase().includes(q))
+      && (!f || (f === 'bloq' ? u.bloqueado : u.rol === f))).sort((a, b) => String(a.nombre).localeCompare(String(b.nombre), 'es'));
+    const n = r => usuarios.filter(u => u.rol === r).length;
+    $('#a-cuenta').textContent = `${usuarios.length} cuentas: ${n('monitor')} monitores, ${n('padre')} familias y ${n('alumno')} alumnos.`;
+    $('#a-lst').innerHTML = vis.length ? vis.map(u => { const yo = u.id === S.yo.uid; return `<li class="${u.bloqueado ? 'bloq' : ''}">
+      <span class="av">${ini(u.nombre)}</span>
+      <div class="dat"><b>${esc(u.nombre)}${yo ? ' (tú)' : ''}</b><small>${esc(u.correo || (u.usuario ? 'Alumno sin correo' : 'Sin correo guardado'))}${u.telefono ? ` · <a href="tel:${esc(u.telefono.replace(/\s/g, ''))}">${esc(u.telefono)}</a>` : ''}${u.bloqueado ? ' · Bloqueada' : ''}${u.creado ? ` · Creada el ${new Date(u.creado).toLocaleDateString('es-ES')}` : ''}${antigua(u) ? ' · <b class="antigua">Cuenta antigua repetida: bórrala</b>' : ''}</small></div>
+      ${yo ? '<span class="cod">Admin</span>' : `<div class="acc">
+        <select data-rol="${esc(u.id)}" aria-label="Rol de ${esc(u.nombre)}">${Object.entries(ROLES).map(([k, r]) => `<option value="${k}" ${u.rol === k ? 'selected' : ''}>${r.n}</option>`).join('')}</select>
+        <button class="btn claro" data-bloq="${esc(u.id)}">${u.bloqueado ? 'Desbloquear' : 'Bloquear'}</button>
+        <button class="btn claro peligro-txt" data-del="${esc(u.id)}" aria-label="Eliminar a ${esc(u.nombre)}">${I.borrar}</button></div>`}
+    </li>`; }).join('') : '<p class="vacio" style="padding:30px">No hay nadie con ese filtro.</p>';
+  };
+  $('#a-q').oninput = e => { S.filtro.q = e.target.value; pinta(); };
+  $('#a-rol').onclick = e => { const b = e.target.closest('[data-f]'); if (!b) return; S.filtro.rol = b.dataset.f; $('#a-rol').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); pinta(); };
+  const lst = $('#a-lst');
+  lst.onchange = async e => { const s = e.target.closest('[data-rol]'); if (!s) return; try { await B.cambiarUsuario(s.dataset.rol, { rol: s.value }); } catch (x) { alertar(msgErr(x)); pinta(); } };
+  lst.onclick = e => {
+    const b = e.target.closest('[data-bloq],[data-del]'); if (!b) return;
+    const u = usuarios.find(x => x.id === (b.dataset.bloq || b.dataset.del)); if (!u) return;
+    if (b.dataset.bloq) return confirmar(u.bloqueado ? `${u.nombre} podrá volver a usar la app.` : `${u.nombre} no podrá ver el plan ni escribir en ningún chat hasta que lo desbloquees.`,
+      u.bloqueado ? 'Desbloquear' : 'Bloquear', () => B.cambiarUsuario(u.id, { bloqueado: !u.bloqueado }));
+    confirmar(`Se eliminará el perfil de ${u.nombre}. No podrá entrar en la app. Sus mensajes se quedan en los chats.`, 'Eliminar', () => B.borrarUsuario(u.id));
+  };
+  escuchar(B.oirUsuarios(us => { usuarios = us; pinta(); }));
+  $('#cm-gen').onclick = () => { $('#cm-txt').value = 'MON-' + nuevoCodigo(); };
+  $('#f-cm').onsubmit = async e => {
+    e.preventDefault();
+    const c = $('#cm-txt').value.trim().toUpperCase();
+    if (!/^[A-Z0-9-]{4,20}$/.test(c)) return $('#cm-err').textContent = 'Usa de 4 a 20 letras, números o guiones.';
+    try { await B.crearCodigoMonitor(c); $('#cm-txt').value = ''; $('#cm-err').textContent = ''; } catch (x) { $('#cm-err').textContent = msgErr(x); }
+  };
+  $('#cm-lst').onclick = e => { const b = e.target.closest('[data-cm]'); if (b) confirmar(`El código ${b.dataset.cm} dejará de servir para crear cuentas de monitor. Las cuentas ya creadas no cambian.`, 'Borrar código', () => B.borrarCodigoMonitor(b.dataset.cm)); };
+  escuchar(B.oirCodigosMonitor(cs => {
+    cs.sort((a, b) => !!a.usadoPor - !!b.usadoPor);
+    $('#cm-lst').innerHTML = cs.length ? cs.map(c => `<span class="cm ${c.usadoPor ? 'usado' : ''}"><span class="cod">${esc(c.id)}</span><small>${c.usadoPor ? 'Usado' : 'Libre'}${c.para ? ' · ' + esc(c.para) : ''}</small><button data-cm="${esc(c.id)}" aria-label="Borrar el código ${esc(c.id)}">${I.borrar}</button></span>`).join('') : '<p class="ayuda">No hay códigos.</p>';
+  }));
+}
+
+const alertar = t => { const p = document.createElement('p'); p.className = 'demo'; p.textContent = t; main.prepend(p); setTimeout(() => p.remove(), 4000); };
+
+// ---------- Instalar la app (PWA) ----------
+// Android/Chrome: el navegador avisa con beforeinstallprompt y nuestro botón abre su ventana de instalar.
+// iPhone/iPad: no hay botón del sistema; se enseña cómo hacerlo desde Safari.
+let avisoInstalar = null;
+// El contenido ocupa todo el alto que dejan las barras de arriba y abajo, haya las que haya.
+const filas = () => { $('#app').style.gridTemplateRows = [...$('#app').children].map(c => c === main ? '1fr' : 'auto').join(' '); };
+const instalada = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const esIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const quitado = () => { try { return localStorage.getItem('zarco-instalar-no') === '1'; } catch { return false; } };
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); avisoInstalar = e; ponerInstalar(); });
+addEventListener('appinstalled', () => { avisoInstalar = null; $('#instalar')?.remove(); });
+function ponerInstalar() {
+  if (instalada() || quitado() || $('#instalar') || (!avisoInstalar && !esIOS())) return;
+  const d = document.createElement('div'); d.id = 'instalar';
+  d.innerHTML = `<img src="icon-192.png" alt=""><p><b>Instala la app</b>Tenla en tu pantalla de inicio, como cualquier otra app.</p><button class="btn" id="i-ok">Instalar</button><button class="t-x" id="i-x" aria-label="No mostrar más">×</button>`;
+  main.before(d);
+  filas();
+  $('#i-x').onclick = () => { try { localStorage.setItem('zarco-instalar-no', '1'); } catch {} quitarInstalar(); };
+  $('#i-ok').onclick = async () => {
+    if (avisoInstalar) { avisoInstalar.prompt(); const r = await avisoInstalar.userChoice.catch(() => null); avisoInstalar = null; if (r?.outcome === 'accepted') quitarInstalar(); return; }
+    guiaIOS();
+  };
+}
+function quitarInstalar() { $('#instalar')?.remove(); filas(); }
+function guiaIOS() {
+  const d = document.createElement('div'); d.className = 'velo';
+  const compartir = '<svg viewBox="0 0 24 24" class="ico-ios"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M6 11H5v10h14V11h-1"/></svg>';
+  const mas = '<svg viewBox="0 0 24 24" class="ico-ios"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M12 8v8M8 12h8"/></svg>';
+  d.innerHTML = `<div class="dialogo" role="dialog" aria-modal="true" aria-label="Instalar en iPhone"><h2 style="font-size:24px;margin-bottom:12px">Instalar en iPhone</h2>
+    <ol class="pasos"><li>Abre esta página en <b>Safari</b>.</li><li>Pulsa <b>Compartir</b> ${compartir} en la barra de abajo.</li><li>Elige <b>Añadir a pantalla de inicio</b> ${mas}.</li><li>Pulsa <b>Añadir</b>. Ya tienes Club Zarco con su icono.</li></ol>
+    <button class="btn ancho">Entendido</button></div>`;
+  document.body.append(d);
+  d.querySelector('button').onclick = () => d.remove(); d.onclick = e => { if (e.target === d) d.remove(); };
+}
+if ('serviceWorker' in navigator && isSecureContext) {
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => r.update()).catch(() => {});
+  // Si llega un service worker nuevo (hay versión nueva publicada), se recarga una vez para usarla.
+  let recargada = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!recargada && navigator.serviceWorker.controller) { recargada = true; location.reload(); } });
+}
+// Comprueba si hay una versión publicada más nueva que la abierta (al abrir y al volver a la app) y, si la hay, recarga.
+const VERSION_APP = '2026-12-14-4';
+async function mirarVersion() {
+  try {
+    const v = (await fetch('version.json', { cache: 'no-store' }).then(r => r.json())).v;
+    if (v && v !== VERSION_APP && sessionStorage.getItem('zarco-recarga') !== v) { sessionStorage.setItem('zarco-recarga', v); location.reload(); }
+  } catch {}
+}
+mirarVersion();
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') mirarVersion(); });
+
+// ---------- Avisos en el móvil ----------
+// Con permiso, el dispositivo se apunta (push/{uid}) y un programa en GitHub manda los avisos cada pocos minutos:
+// plan nuevo o cambiado, mensajes privados y de grupos, y el jueves por la tarde a los padres que no han confirmado.
+const AV_OK = () => 'Notification' in window && 'serviceWorker' in navigator && isSecureContext;
+const lsL = k => { try { return localStorage.getItem(k) || ''; } catch { return ''; } };
+const lsP = (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch {} };
+const avisosOn = () => AV_OK() && Notification.permission === 'granted' && lsL('zarco-avisos') !== 'off';
+const queAvisa = () => S.yo.rol === 'padre' ? 'cuando haya plan nuevo o cambios, cuando os escriba un monitor y el jueves si aún no habéis dicho si vuestro hijo va.'
+  : S.yo.rol === 'alumno' ? 'cuando haya plan nuevo o cambios y cuando te escriba un monitor.'
+  : `cuando haya plan nuevo o cambios y cuando te contesten por privado o en tus grupos${S.yo.admin ? ', y cuando alguien pida un código de monitor' : ''}.`;
+async function activarAvisos() {
+  if (!AV_OK()) return 'no';
+  let p = Notification.permission;
+  if (p !== 'granted') p = await Notification.requestPermission();
+  if (p !== 'granted') return p;
+  lsP('zarco-avisos', '');
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    const token = await B.activarPush(reg);
+    if (!token) return 'sin-push';
+    const viejo = lsL('zarco-token'); if (viejo && viejo !== token) B.quitarPush(viejo).catch(() => {});
+    lsP('zarco-token', token); lsP('zarco-token-dia', ymd(new Date())); lsP('zarco-token-uid', S.yo.uid);
+    return 'ok';
+  } catch (x) { console.warn('Avisos:', x); return 'error'; }
+}
+async function desactivarAvisos() {
+  lsP('zarco-avisos', 'off');
+  const t = lsL('zarco-token'); lsP('zarco-token', ''); lsP('zarco-token-dia', '');
+  if (t) await B.quitarPush(t).catch(() => {});
+}
+// Al entrar: renueva la dirección una vez al día (los navegadores la cambian de vez en cuando) o si cambia la cuenta.
+function renovarAvisos() {
+  if (!S.yo || !avisosOn()) return;
+  if (lsL('zarco-token-dia') === ymd(new Date()) && lsL('zarco-token-uid') === S.yo.uid && lsL('zarco-token')) return;
+  activarAvisos();
+}
+// Tarjeta en el plan para invitar a activarlos (hasta que se activen o se diga «Ahora no»).
+function tarjetaAvisos() {
+  if (!S.yo || !AV_OK() || avisosOn() || Notification.permission === 'denied' || lsL('zarco-avisos-no') === '1') return '';
+  const ios = esIOS() && !instalada();
+  return `<div class="tarjeta-avisos" id="t-avisos">${I.campana}<div><b>¿Te avisamos en el móvil?</b><p>${ios ? 'En iPhone, primero instala la app (Compartir → Añadir a pantalla de inicio) y actívalos desde ella.' : 'Te llegará un aviso ' + queAvisa()}</p>
+    <div class="botones">${ios ? '' : '<button class="btn" id="av-si">Activar avisos</button>'}<button class="btn claro" id="av-no">Ahora no</button></div></div></div>`;
+}
+function montarTarjetaAvisos() {
+  const si = $('#av-si'), no = $('#av-no');
+  if (si) si.onclick = async () => { si.disabled = true; const r = await activarAvisos(); $('#t-avisos')?.remove(); avisoResultado(r); };
+  if (no) no.onclick = () => { lsP('zarco-avisos-no', '1'); $('#t-avisos')?.remove(); };
+}
+function avisoResultado(r) {
+  alertar(r === 'ok' ? 'Avisos activados en este dispositivo.' : r === 'denied' ? 'Has bloqueado los avisos. Permítelos en los ajustes del navegador para esta web.'
+    : r === 'sin-push' ? 'Este navegador no deja recibir avisos con la app cerrada. En iPhone, instala la app en la pantalla de inicio y ábrela desde ahí.'
+    : r === 'no' ? 'Este navegador no permite avisos.' : r === 'default' ? 'No has dado permiso para los avisos.' : 'No se han podido activar los avisos. Inténtalo otra vez.');
+}
+// Ventana de la campana: estado de los avisos en este dispositivo.
+function verAvisos() {
+  const d = document.createElement('div'); d.className = 'velo';
+  const pinta = () => {
+    const on = avisosOn(), p = AV_OK() ? Notification.permission : 'no', ios = esIOS() && !instalada();
+    d.innerHTML = `<div class="dialogo" role="dialog" aria-modal="true" aria-label="Avisos"><h2 style="font-size:24px;margin-bottom:8px">Avisos en este móvil</h2>
+      <p>${on ? '<b class="ok-txt">Activados.</b> Te llegará un aviso ' + queAvisa()
+        : p === 'denied' ? 'Has bloqueado los avisos de esta web. Para activarlos, permítelos en los ajustes del navegador (icono junto a la dirección → Notificaciones).'
+        : ios ? 'En iPhone los avisos solo funcionan con la app instalada: Safari → Compartir → «Añadir a pantalla de inicio». Luego ábrela desde el icono y actívalos aquí.'
+        : p === 'no' ? 'Este navegador no permite avisos.' : 'Desactivados. Actívalos para que te llegue un aviso ' + queAvisa()}</p>
+      <p class="ayuda">Los avisos son de cada dispositivo: actívalos en cada móvil donde quieras recibirlos. Pueden tardar unos minutos en llegar.</p>
+      <div class="botones">${on ? '<button class="btn claro" id="av-off">Desactivar</button>' : p !== 'denied' && p !== 'no' && !ios ? '<button class="btn" id="av-on">Activar avisos</button>' : ''}<button class="btn claro" id="av-x">Cerrar</button></div></div>`;
+    d.querySelector('#av-x').onclick = () => d.remove();
+    const on1 = d.querySelector('#av-on'); if (on1) on1.onclick = async () => { on1.disabled = true; const r = await activarAvisos(); avisoResultado(r); $('#t-avisos')?.remove(); pinta(); };
+    const off = d.querySelector('#av-off'); if (off) off.onclick = async () => { off.disabled = true; await desactivarAvisos(); pinta(); };
+  };
+  pinta(); d.onclick = e => { if (e.target === d) d.remove(); };
+  document.body.append(d);
+}
+
+async function arrancar() {
+  const local = ['localhost', '127.0.0.1'].includes(location.hostname);
+  let cfg = null, adminUid = '';
+  try { const m = await import('./config.js'); cfg = m.firebaseConfig; adminUid = m.adminUid || ''; } catch {}
+  const sinConfig = !cfg || !cfg.apiKey || cfg.apiKey.startsWith('PEGA');
+  if ((local && new URLSearchParams(location.search).has('demo')) || sinConfig) {
+    B = demoBackend();
+    const d = document.createElement('div'); d.className = 'demo'; d.textContent = 'Versión de prueba: los datos no se guardan.';
+    $('#app').prepend(d); filas();
+  } else {
+    try { B = await firebaseBackend(cfg, adminUid); }
+    catch { main.innerHTML = '<p class="vacio">No se ha podido conectar. Comprueba tu conexión y recarga.</p>'; return; }
+  }
+  B.init(u => { S.yo = u; S.chat = null; S.editando = false; S.nuevo = null; if (u) { S.tab = 'plan'; S.rolSel = u.rol; } pintar(); });
+}
+arrancar().then(ponerInstalar);
+}
+</script>
+</body>
+</html>
