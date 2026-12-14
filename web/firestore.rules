@@ -64,6 +64,11 @@ service cloud.firestore {
     // Estado del programa de avisos: nadie desde la app.
     match /sistema/{doc} { allow read, write: if false; }
 
+    // Copia de cada plan por fecha, para las estadísticas.
+    match /planesHistorial/{fecha} {
+      allow read, write: if esMonitor();
+    }
+
     // Lista de alumnos del club (nombre de cada uno), para que los padres elijan a sus hijos.
     match /alumnos/{clave} {
       function yoDespues() { return getAfter(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data; }

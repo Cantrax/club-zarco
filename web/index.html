@@ -201,6 +201,24 @@ nav button{font-size:12px}
 .elegir b,.elegir small{display:block}.elegir small{color:var(--mut);font-size:13px}
 .miembros li:has(.elegir){padding:6px 0}
 .antigua{color:#c62828}
+.pend{color:#b26a00}
+#sinred{padding:10px 16px;background:#fff4d6;color:#5c4100;font-size:14px;border-bottom:1px solid #f0d58a}
+.sub-admin{margin-top:14px}
+.stats{padding-bottom:30px}
+.st-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:0 20px}
+.st-cards div{background:var(--card);border:1.5px solid var(--line);border-radius:16px;padding:14px;display:grid}
+.st-cards b{font-family:Outfit,sans-serif;font-size:30px;line-height:1.1;color:var(--blue)}.st-cards span{font-size:13px;color:var(--mut)}
+.st-planes,.st-ninos,.st-top{list-style:none;margin:0;padding:0}
+.st-planes li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.st-tit b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.st-tit small{color:var(--mut);font-size:13px}
+.st-barra{grid-column:1/-1;display:flex;height:10px;border-radius:999px;background:var(--soft);overflow:hidden}
+.st-barra i.t-si,.st-ley i.t-si{background:#1f9d55}.st-barra i.t-no,.st-ley i.t-no{background:#c62828}
+.st-num{grid-row:1;grid-column:2;align-self:center;font-size:13px;color:var(--mut);white-space:nowrap}.st-num b{color:var(--ink);font-size:16px}
+.st-ley i{display:inline-block;width:10px;height:10px;border-radius:3px;margin:0 4px 0 10px;vertical-align:-1px}.st-ley i:first-child{margin-left:0}
+.st-top{counter-reset:t}.st-top li{padding:8px 0;border-bottom:1px solid var(--line)}.st-top small{color:var(--mut)}
+.st-ninos li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px}
+.st-ninos li>span{color:var(--mut);white-space:nowrap;font-size:13px}.st-ninos .v{color:#1f9d55}.st-ninos .n{color:#c62828}
+.st-ninos li.falta b{color:#b26a00}.aviso-falta{display:block;color:#b26a00;font-size:12px}
 .salir.campana{padding:0;width:40px;display:grid;place-items:center}.salir.campana svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
 .tarjeta-avisos{display:flex;gap:12px;margin:16px 20px 0;padding:14px 16px;border-radius:16px;background:light-dark(#eaf6fd,#0f2a3a);border:1px solid var(--line)}
 .tarjeta-avisos>svg{width:26px;height:26px;flex:none;fill:none;stroke:var(--blue);stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round;margin-top:2px}
@@ -248,6 +266,20 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const ini = n => esc(String(n || '?').trim().split(/\s+/).slice(0, 2).map(p => p[0]).join('').toUpperCase());
 const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const deYmd = s => { const [y, m, d] = String(s).split('-').map(Number); return new Date(y, m - 1, d); };
+// Sin cobertura, Firestore guarda los cambios en el móvil y los envía solos al volver la conexión.
+// Para no dejar la pantalla esperando, no se espera a que lleguen al servidor: como mucho 4 s (nada si no hay red).
+const alaCola = p => {
+  let hecho = false;
+  p.catch(e => { if (hecho) alertar('No se pudo guardar un cambio: ' + msgErr(e)); });
+  return Promise.race([p, new Promise(r => setTimeout(r, navigator.onLine ? 4000 : 0))]).finally(() => { hecho = true; });
+};
+// Niños conocidos (alumnos con cuenta e hijos que han elegido los padres): clave → nombre.
+const mapaNinos = us => {
+  const m = new Map();
+  us.filter(u => u.rol === 'alumno').forEach(u => m.set(u.clave || claveDeNombre(u.nombre), u.nombre));
+  us.filter(u => u.rol === 'padre').forEach(u => (u.hijos || []).forEach(h => { const k = hijoClave(h); if (!m.has(k)) m.set(k, hijoNombre(h)); }));
+  return m;
+};
 const proxViernes = () => { const d = new Date(); d.setDate(d.getDate() + (5 - d.getDay() + 7) % 7); return ymd(d); };
 const hora = ms => new Date(ms).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
 const diaTxt = ms => { const d = new Date(ms), h = new Date(); if (ymd(d) === ymd(h)) return 'Hoy'; h.setDate(h.getDate() - 1); if (ymd(d) === ymd(h)) return 'Ayer'; return d.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' }); };
@@ -344,8 +376,19 @@ function demoBackend() {
     },
     asis: { [proxViernes()]: { 'lucia.martin': { nombre: 'Lucía Martín', va: true, por: 'alumno-demo', porNombre: 'Lucía Martín', porRol: 'alumno', actualizado: ahora - 60 * min },
       'hugo.sanz': { nombre: 'Hugo Sanz', va: false, por: 'p2', porNombre: 'Ana Ruiz', porRol: 'padre', actualizado: ahora - 90 * min } } },
+    historial: {},
     miembros: { c1: { 'padre-demo': { nombre: 'Javier López', telefono: '611 222 333' }, p2: { nombre: 'Ana Ruiz', telefono: '622 444 555' } } }
   };
+  // Historial de prueba: los 8 viernes anteriores con respuestas inventadas.
+  { const titulos = ['Cine y palomitas', 'Torneo de futbolín', 'Gymkana por el barrio', 'Noche de juegos de mesa', 'Taller de cocina', 'Karaoke', 'Paintball', 'Excursión al río'];
+    const ks = [['lucia.martin', 'Lucía Martín'], ['hugo.sanz', 'Hugo Sanz'], ['daniel.ortega', 'Daniel Ortega Ruiz'], ['marta.sanz', 'Marta Sanz'], ['pablo.martin', 'Pablo Martín']];
+    titulos.forEach((t, i) => {
+      const f = ymd(new Date(deYmd(proxViernes()) - (i + 1) * 7 * 864e5));
+      db.historial[f] = { fecha: f, titulo: t, lugar: 'Local del club' };
+      db.asis[f] = {};
+      ks.forEach(([k, n], j) => { const x = (i * 3 + j * 5) % 7; if (x < 5) db.asis[f][k] = { nombre: n, va: !(j === 4 || x === 3), por: 'p2', porNombre: 'Ana Ruiz', porRol: 'padre', actualizado: ahora }; });
+    });
+    db.historial[proxViernes()] = { fecha: proxViernes(), titulo: db.plan.titulo, lugar: db.plan.lugar }; }
   let nid = 0; const conId = arr => arr.forEach(m => m.id ||= 'm' + (++nid));
   const subs = new Set(), emit = () => subs.forEach(f => f());
   const oir = f => { subs.add(f); f(); return () => subs.delete(f); };
@@ -379,7 +422,8 @@ function demoBackend() {
     oirMiembros: (id, cb) => oir(() => cb(Object.entries(db.miembros[id] || {}).map(([uid, m]) => ({ id: uid, ...m })))),
     async salir() { yo = null; cbU(null); },
     oirPlan: cb => oir(() => cb(db.plan)),
-    async guardarPlan(p) { db.plan = p; emit(); },
+    async guardarPlan(p) { db.plan = p; db.historial[p.fecha] = { fecha: p.fecha, titulo: p.titulo, lugar: p.lugar }; emit(); },
+    async estadisticas() { return { planes: Object.values(db.historial).sort((a, b) => a.fecha.localeCompare(b.fecha)), resp: JSON.parse(JSON.stringify(db.asis)) }; },
     oirMensajes: (ruta, cb) => oir(() => { const o = db[ruta[0]][ruta[1]]; if (o) conId(o.msgs); cb(o ? o.msgs.slice() : []); }),
     async borrarMensaje(ruta, id) { const o = db[ruta[0]][ruta[1]]; o.msgs = o.msgs.filter(m => m.id !== id); emit(); },
     async borrarChat(id) { delete db.chats[id]; emit(); },
@@ -416,7 +460,11 @@ function demoBackend() {
 async function firebaseBackend(cfg, adminUid) {
   const V = 'https://www.gstatic.com/firebasejs/10.12.2/';
   const [{ initializeApp }, A, F] = await Promise.all([import(V + 'firebase-app.js'), import(V + 'firebase-auth.js'), import(V + 'firebase-firestore.js')]);
-  const app = initializeApp(cfg), auth = A.getAuth(app), db = F.getFirestore(app);
+  const app = initializeApp(cfg), auth = A.getAuth(app);
+  // Caché en el móvil: la app enseña lo último que vio y guarda los cambios aunque no haya cobertura.
+  let db;
+  try { db = F.initializeFirestore(app, { localCache: F.persistentLocalCache({ tabManager: F.persistentMultipleTabManager() }) }); }
+  catch { db = F.getFirestore(app); }
   await A.setPersistence(auth, A.browserLocalPersistence);
   const ms = t => t?.toMillis ? t.toMillis() : (t || 0);
   const datos = d => d.data({ serverTimestamps: 'estimate' });
@@ -461,9 +509,27 @@ async function firebaseBackend(cfg, adminUid) {
     },
     salir: () => A.signOut(auth),
     oirPlan: cb => F.onSnapshot(F.doc(db, 'planes', 'viernes'), s => cb(s.exists() ? s.data() : null), () => cb(null)),
-    guardarPlan: p => F.setDoc(F.doc(db, 'planes', 'viernes'), { ...p, editadoPor: yo.uid, editado: F.serverTimestamp() }),
-    oirMensajes: (ruta, cb) => F.onSnapshot(F.query(F.collection(db, ...ruta, 'mensajes'), F.orderBy('creado'), F.limitToLast(300)),
-      s => cb(s.docs.map(d => { const x = datos(d); return { ...x, id: d.id, creado: ms(x.creado) }; })), () => cb([])),
+    guardarPlan(p) {
+      // Se guarda también una copia por fecha (planesHistorial) para las estadísticas.
+      const b = F.writeBatch(db);
+      b.set(F.doc(db, 'planes', 'viernes'), { ...p, editadoPor: yo.uid, editado: F.serverTimestamp() });
+      b.set(F.doc(db, 'planesHistorial', p.fecha), { fecha: p.fecha, titulo: p.titulo, lugar: p.lugar || '', guardado: F.serverTimestamp() });
+      return alaCola(b.commit());
+    },
+    async estadisticas() {
+      const planes = (await F.getDocs(F.collection(db, 'planesHistorial'))).docs.map(d => ({ ...datos(d), fecha: d.id }));
+      // El plan actual entra en el historial aunque se creara antes de existir las estadísticas.
+      const act = (await F.getDoc(F.doc(db, 'planes', 'viernes')).catch(() => null))?.data();
+      if (act?.fecha && !planes.some(x => x.fecha === act.fecha)) {
+        planes.push({ fecha: act.fecha, titulo: act.titulo, lugar: act.lugar || '' });
+        F.setDoc(F.doc(db, 'planesHistorial', act.fecha), { fecha: act.fecha, titulo: act.titulo, lugar: act.lugar || '', guardado: F.serverTimestamp() }).catch(() => {});
+      }
+      const resp = {};
+      await Promise.all(planes.map(async x => { resp[x.fecha] = Object.fromEntries((await F.getDocs(F.collection(db, 'asistencia', x.fecha, 'respuestas'))).docs.map(d => [d.id, d.data()])); }));
+      return { planes: planes.sort((a, b) => a.fecha.localeCompare(b.fecha)), resp };
+    },
+    oirMensajes: (ruta, cb) => F.onSnapshot(F.query(F.collection(db, ...ruta, 'mensajes'), F.orderBy('creado'), F.limitToLast(300)), { includeMetadataChanges: true },
+      s => cb(s.docs.map(d => { const x = datos(d); return { ...x, id: d.id, creado: ms(x.creado), pendiente: d.metadata.hasPendingWrites }; })), () => cb([])),
     borrarMensaje: (ruta, id) => F.deleteDoc(F.doc(db, ...ruta, 'mensajes', id)),
     async borrarChat(id, codigo) { const b = F.writeBatch(db); b.delete(F.doc(db, 'chats', id)); if (codigo) b.delete(F.doc(db, 'codigos', codigo)); await b.commit(); },
     oirUsuarios: cb => F.onSnapshot(F.collection(db, 'usuarios'), s => cb(s.docs.map(d => { const x = datos(d); return { id: d.id, ...x, creado: ms(x.creado) }; })), () => cb([])),
@@ -498,7 +564,7 @@ async function firebaseBackend(cfg, adminUid) {
       const cab = { ultimo: texto.slice(0, 90), actualizado: F.serverTimestamp() };
       if (nuevo) b.set(F.doc(db, ...ruta), { ...nuevo, ...cab, creado: F.serverTimestamp() });
       else b.set(F.doc(db, ...ruta), cab, { merge: true });
-      await b.commit();
+      await alaCola(b.commit());
     },
     oirPrivados(cb) {
       const col = F.collection(db, 'privados');
@@ -507,13 +573,13 @@ async function firebaseBackend(cfg, adminUid) {
     },
     oirAsistencia(fecha, claves, cb) {
       const col = F.collection(db, 'asistencia', fecha, 'respuestas');
-      const fila = d => { const x = datos(d); return { ...x, actualizado: ms(x.actualizado) }; };
-      if (!claves) return F.onSnapshot(col, s => cb(Object.fromEntries(s.docs.map(d => [d.id, fila(d)]))), () => cb({}));
-      const res = {}, offs = claves.map(k => F.onSnapshot(F.doc(col, k), d => { if (d.exists()) res[k] = fila(d); else delete res[k]; cb({ ...res }); }, () => {}));
+      const fila = d => { const x = datos(d); return { ...x, actualizado: ms(x.actualizado), pendiente: d.metadata.hasPendingWrites }; };
+      if (!claves) return F.onSnapshot(col, { includeMetadataChanges: true }, s => cb(Object.fromEntries(s.docs.map(d => [d.id, fila(d)]))), () => cb({}));
+      const res = {}, offs = claves.map(k => F.onSnapshot(F.doc(col, k), { includeMetadataChanges: true }, d => { if (d.exists()) res[k] = fila(d); else delete res[k]; cb({ ...res }); }, () => {}));
       if (!claves.length) cb({});
       return () => offs.forEach(f => f());
     },
-    marcar: (fecha, clave, nombre, va) => F.setDoc(F.doc(db, 'asistencia', fecha, 'respuestas', clave), { nombre, va, por: yo.uid, porNombre: yo.nombre, porRol: yo.rol, actualizado: F.serverTimestamp() }),
+    marcar: (fecha, clave, nombre, va) => alaCola(F.setDoc(F.doc(db, 'asistencia', fecha, 'respuestas', clave), { nombre, va, por: yo.uid, porNombre: yo.nombre, porRol: yo.rol, actualizado: F.serverTimestamp() })),
     // Avisos con la app cerrada: este dispositivo guarda su «dirección de avisos» (token de Firebase Cloud Messaging) en push/{uid}.
     async activarPush(reg) {
       const M = await import(V + 'firebase-messaging.js');
@@ -530,7 +596,7 @@ async function firebaseBackend(cfg, adminUid) {
       await F.updateDoc(F.doc(db, 'push', yo.uid), new F.FieldPath('tokens', token), F.deleteField(), 'actualizado', F.serverTimestamp()).catch(() => {});
       const M = await import(V + 'firebase-messaging.js'); await M.deleteToken(M.getMessaging(app)).catch(() => {});
     },
-    async guardarHijos(hijos) { const c = { hijos, hijosClaves: hijos.map(hijoClave) }; await F.updateDoc(F.doc(db, 'usuarios', yo.uid), c); Object.assign(yo, c); },
+    async guardarHijos(hijos) { const c = { hijos, hijosClaves: hijos.map(hijoClave) }; Object.assign(yo, c); await alaCola(F.updateDoc(F.doc(db, 'usuarios', yo.uid), c)); },
     oirAlumnos: cb => F.onSnapshot(F.collection(db, 'alumnos'), s => cb(s.docs.map(d => ({ clave: d.id, nombre: datos(d).nombre }))), () => cb([])),
     // Apunta a un alumno en la lista (él mismo, o un monitor a los que ya tenían cuenta).
     apuntarAlumno: (clave = yo.clave, nombre = yo.nombre, uid = yo.uid) => F.setDoc(F.doc(db, 'alumnos', clave), { nombre, uid }),
@@ -697,10 +763,7 @@ function asistencia(fecha) {
   }
   if (rol === 'padre') AS.offA = B.oirAlumnos(l => { AS.alumnos = l.sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')); pintaAsis(); });
   if (mon) AS.offN = B.oirPersonas(us => {
-    const m = new Map();
-    us.filter(u => u.rol === 'alumno').forEach(u => m.set(u.clave || claveDeNombre(u.nombre), u.nombre));
-    us.filter(u => u.rol === 'padre').forEach(u => (u.hijos || []).forEach(h => { const k = hijoClave(h); if (!m.has(k)) m.set(k, hijoNombre(h)); }));
-    AS.ninos = m; pintaAsis();
+    AS.ninos = mapaNinos(us); pintaAsis();
     // Los alumnos que se registraron antes de existir la lista se apuntan solos la primera vez que un monitor abre el plan.
     if (!AS.sincro) { AS.sincro = true; us.filter(u => u.rol === 'alumno').forEach(u => B.apuntarAlumno(u.clave || claveDeNombre(u.nombre), u.nombre, u.id).catch(() => {})); }
   });
@@ -718,7 +781,7 @@ const botonesVa = (k, nombre, r) => `<div class="va" role="group" aria-label="¿
 function pintaAsis() {
   const el = $('#asis'); if (!el) return;
   const rol = S.yo.rol, R = AS.resp;
-  const quien = r => r && r.por !== S.yo.uid ? `<small>Lo marcó ${esc(r.porNombre)}${r.porRol === 'monitor' ? ' (monitor)' : ''}</small>` : '';
+  const quien = r => r?.pendiente ? '<small class="pend">⏳ Guardado en el móvil, se enviará al tener cobertura</small>' : r && r.por !== S.yo.uid ? `<small>Lo marcó ${esc(r.porNombre)}${r.porRol === 'monitor' ? ' (monitor)' : ''}</small>` : '';
   if (rol === 'alumno') {
     // El alumno no marca: lo hacen sus padres. Aquí solo ve lo que han puesto.
     const k = S.yo.clave || claveDeNombre(S.yo.nombre), r = R[k];
@@ -739,7 +802,7 @@ function pintaAsis() {
       return `<div class="nino hijo-fila"><select data-i="${i}" aria-label="Tu hijo">${opciones(k)}</select>
         ${h && AS.fecha ? botonesVa(k, n, R[k]) : ''}
         <button type="button" class="quita" data-quita="${i}" aria-label="Quitar">×</button>
-        ${h && R[k] && R[k].por !== S.yo.uid ? `<small class="marco">Lo marcó ${esc(R[k].porNombre)}${R[k].porRol === 'monitor' ? ' (monitor)' : ''}</small>` : ''}</div>`;
+        ${h && R[k]?.pendiente ? '<small class="marco pend">⏳ Guardado en el móvil, se enviará al tener cobertura</small>' : ''}${h && R[k] && !R[k].pendiente && R[k].por !== S.yo.uid ? `<small class="marco">Lo marcó ${esc(R[k].porNombre)}${R[k].porRol === 'monitor' ? ' (monitor)' : ''}</small>` : ''}</div>`;
     };
     el.innerHTML = `<h2>${AS.fecha ? '¿Quién viene?' : 'Tus hijos'}</h2>
       <p class="ayuda" style="margin:0 0 10px">${AS.fecha ? 'Elige a tu hijo y marca si va al plan.' : 'Elige a tu hijo. Cuando haya plan podrás marcar aquí si va.'}</p>
@@ -775,7 +838,7 @@ function pintaAsis() {
       <div class="cuenta-asis">${[['si', 'Van', van.length], ['no', 'No van', no.length], ['sin', 'Sin responder', sin.length]].map(([k, t, n]) => `<button data-fa="${k}" class="${AS.filtro === k ? 'on' : ''} t-${k}"><b>${n}</b>${t}</button>`).join('')}</div>
       ${filas.length ? `<div class="barra" aria-hidden="true"><i class="t-si" style="width:${van.length / filas.length * 100}%"></i><i class="t-no" style="width:${no.length / filas.length * 100}%"></i></div>` : ''}
       ${AS.filtro ? '<button class="enlace" data-fa="" style="margin:0 0 8px">Ver todos</button>' : ''}
-      ${AS.ninos === null ? '<p class="ayuda">Cargando…</p>' : vis.length ? vis.map(f => `<div class="nino"><div><b>${esc(f.n)}</b>${f.r ? `<small>${f.r.va ? 'Va' : 'No va'} · lo marcó ${esc(f.r.porNombre)}</small>` : '<small>Sin responder</small>'}</div>${botonesVa(f.k, f.n, f.r)}</div>`).join('') : '<p class="ayuda">Nadie en este apartado.</p>'}`;
+      ${AS.ninos === null ? '<p class="ayuda">Cargando…</p>' : vis.length ? vis.map(f => `<div class="nino"><div><b>${esc(f.n)}</b>${f.r ? `<small>${f.r.va ? 'Va' : 'No va'} · lo marcó ${esc(f.r.porNombre)}${f.r.pendiente ? ' · <span class="pend">⏳ sin enviar</span>' : ''}</small>` : '<small>Sin responder</small>'}</div>${botonesVa(f.k, f.n, f.r)}</div>`).join('') : '<p class="ayuda">Nadie en este apartado.</p>'}`;
     el.querySelectorAll('[data-fa]').forEach(b => b.onclick = () => { AS.filtro = AS.filtro === b.dataset.fa ? '' : b.dataset.fa; pintaAsis(); });
   }
   el.querySelectorAll('[data-va]').forEach(b => b.onclick = async () => {
@@ -998,7 +1061,7 @@ function vChat() {
       const d = diaTxt(m.creado), mio = m.autor === S.yo.uid, seguido = prev === m.autor && dia === d;
       const sep = d !== dia ? `<span class="dia">${esc(d)}</span>` : '';
       dia = d; prev = m.autor;
-      return sep + `<div class="m ${mio ? 'mio' : ''} ${seguido ? 'seguido' : ''}">${!mio && !seguido ? `<span class="de">${esc(m.nombre)} <i>· ${esc(ROLES[m.rol]?.n || '')}</i></span>` : ''}<p>${esc(m.texto)}</p><time>${S.yo.admin && m.id ? `<button class="x" data-borra="${esc(m.id)}" aria-label="Borrar mensaje">Borrar</button>` : ''}${hora(m.creado)}</time></div>`;
+      return sep + `<div class="m ${mio ? 'mio' : ''} ${seguido ? 'seguido' : ''}">${!mio && !seguido ? `<span class="de">${esc(m.nombre)} <i>· ${esc(ROLES[m.rol]?.n || '')}</i></span>` : ''}<p>${esc(m.texto)}</p><time>${S.yo.admin && m.id ? `<button class="x" data-borra="${esc(m.id)}" aria-label="Borrar mensaje">Borrar</button>` : ''}${m.pendiente ? '<span title="Se enviará al tener cobertura">⏳ </span>' : ''}${hora(m.creado)}</time></div>`;
     }).join('') : `<p class="aviso">${c.nuevo ? `Escribe el primer mensaje a ${esc(c.titulo)}. Lo verá en su pestaña Mensajes y podrá contestarte.` : 'Aún no hay mensajes. ¡Escribe el primero!'}</p>`;
     if (abajo || ms.at(-1)?.autor === S.yo.uid) box.scrollTop = box.scrollHeight;
   }));
@@ -1011,6 +1074,61 @@ function vChat() {
   };
   if (matchMedia('(pointer:fine)').matches) $('#m-txt').focus();
 }
+// ---------- Estadísticas (administrador) ----------
+// Salen de lo que confirman los padres en cada plan (Va / No va) y del historial de planes.
+function vEstadisticas() {
+  main.innerHTML = `<section class="seccion"><h1>Estadísticas</h1><p>Según lo que confirman las familias en cada plan.</p>${pestanasAdmin()}</section><div id="st" class="stats"><p class="ayuda" style="padding:0 20px">Cargando…</p></div>`;
+  montarPestanasAdmin();
+  let datos = null, ninos = null;
+  const pinta = () => {
+    const el = $('#st'); if (!el || !datos || !ninos) return;
+    const hoy = ymd(new Date()), { planes, resp } = datos;
+    const pasados = planes.filter(p => p.fecha <= hoy);
+    if (!planes.length) { el.innerHTML = '<p class="vacio">Aún no hay planes guardados. Las estadísticas empiezan a contar desde el próximo plan.</p>'; return; }
+    // Todos los niños: los conocidos ahora y los que respondieron alguna vez
+    const todos = new Map(ninos);
+    planes.forEach(p => Object.entries(resp[p.fecha] || {}).forEach(([k, r]) => { if (!todos.has(k)) todos.set(k, r.nombre); }));
+    const cuenta = p => { const r = Object.values(resp[p.fecha] || {}); return { van: r.filter(x => x.va === true).length, no: r.filter(x => x.va === false).length, resp: r.length }; };
+    const cp = planes.map(p => ({ ...p, ...cuenta(p) }));
+    const base = pasados.length ? cp.filter(p => p.fecha <= hoy) : cp;
+    const media = base.reduce((a, p) => a + p.van, 0) / base.length;
+    const tasa = todos.size ? base.reduce((a, p) => a + p.resp, 0) / (base.length * todos.size) * 100 : 0;
+    const max = Math.max(1, ...cp.map(p => p.van + p.no));
+    const fechaC = f => deYmd(f).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
+    // Por niño: en cuántos planes pasados va / no va / sin responder; «falta a menudo» si en los 4 últimos no fue a 3 o más
+    const ult4 = base.slice(-4);
+    const porNino = [...todos].map(([k, n]) => {
+      const v = base.filter(p => resp[p.fecha]?.[k]?.va === true).length, no = base.filter(p => resp[p.fecha]?.[k]?.va === false).length;
+      const falta = ult4.length >= 3 && ult4.filter(p => resp[p.fecha]?.[k]?.va !== true).length >= 3;
+      return { k, n, v, no, sin: base.length - v - no, falta };
+    }).sort((a, b) => b.v - a.v || a.n.localeCompare(b.n, 'es'));
+    const top = [...base].sort((a, b) => b.van - a.van).slice(0, 3);
+    const solo = S.stFalta;
+    el.innerHTML = `
+      <div class="st-cards">
+        <div><b>${base.length}</b><span>plan${base.length === 1 ? '' : 'es'}</span></div>
+        <div><b>${media.toLocaleString('es-ES', { maximumFractionDigits: 1 })}</b><span>niños de media</span></div>
+        <div><b>${Math.round(tasa)}%</b><span>respuestas</span></div>
+        <div><b>${todos.size}</b><span>niños en el club</span></div>
+      </div>
+      <section class="bloque"><h2>Por plan</h2>
+        <ul class="st-planes">${[...cp].reverse().slice(0, 12).map(p => `<li><div class="st-tit"><b>${esc(p.titulo || 'Plan')}</b><small>${esc(fechaC(p.fecha))}${p.fecha > hoy ? ' · próximo' : ''}</small></div>
+          <div class="st-barra" aria-label="${p.van} van, ${p.no} no van"><i class="t-si" style="width:${p.van / max * 100}%"></i><i class="t-no" style="width:${p.no / max * 100}%"></i></div>
+          <span class="st-num"><b>${p.van}</b> van${p.no ? ` · ${p.no} no` : ''}</span></li>`).join('')}</ul>
+        <p class="ayuda st-ley"><i class="t-si"></i> Van <i class="t-no"></i> No van</p>
+      </section>
+      ${top.length > 1 ? `<section class="bloque"><h2>Los planes con más gente</h2><ol class="st-top">${top.map(p => `<li><b>${esc(p.titulo || 'Plan')}</b> <small>${esc(fechaC(p.fecha))} · ${p.van} niños</small></li>`).join('')}</ol></section>` : ''}
+      <section class="bloque"><h2>Niños</h2>
+        <div class="filtros" style="margin-bottom:10px"><button data-sf="" class="${solo ? '' : 'on'}">Todos</button><button data-sf="1" class="${solo ? 'on' : ''}">Faltan a menudo (${porNino.filter(x => x.falta).length})</button></div>
+        <ul class="st-ninos">${porNino.filter(x => !solo || x.falta).map(x => `<li class="${x.falta ? 'falta' : ''}"><div><b>${esc(x.n)}</b>${x.falta ? '<small class="aviso-falta">Falta a menudo en los últimos planes</small>' : ''}</div>
+          <span><b class="v">${x.v}</b> van · <b class="n">${x.no}</b> no · ${x.sin} sin resp.</span></li>`).join('') || '<li><span class="ayuda">Nadie falta a menudo. 🎉</span></li>'}</ul>
+      </section>`;
+    el.querySelectorAll('[data-sf]').forEach(b => b.onclick = () => { S.stFalta = !!b.dataset.sf; pinta(); });
+  };
+  B.estadisticas().then(d => { datos = d; pinta(); }).catch(x => { const el = $('#st'); if (el) el.innerHTML = `<p class="error" style="padding:0 20px">${esc(msgErr(x))}</p>`; });
+  escuchar(B.oirPersonas(us => { ninos = mapaNinos(us); pinta(); }));
+}
+
 function confirmar(texto, boton, accion) {
   const d = document.createElement('div'); d.className = 'velo';
   d.innerHTML = `<div class="dialogo" role="dialog" aria-modal="true"><p></p><p class="error" role="alert"></p><div class="botones"><button class="btn peligro">${esc(boton)}</button><button class="btn claro">Cancelar</button></div></div>`;
@@ -1060,9 +1178,12 @@ function vSolicitudes() {
   escuchar(B.oirCodigosMonitor(cs => { codigos = Object.fromEntries(cs.map(c => [c.id, c])); pinta(); }));
 }
 
+const pestanasAdmin = () => `<div class="filtros sub-admin" role="tablist">${[['cuentas', 'Cuentas'], ['stats', 'Estadísticas']].map(([k, n]) => `<button role="tab" data-av="${k}" aria-selected="${(S.adminVista || 'cuentas') === k}" class="${(S.adminVista || 'cuentas') === k ? 'on' : ''}">${n}</button>`).join('')}</div>`;
+function montarPestanasAdmin() { main.querySelectorAll('[data-av]').forEach(b => b.onclick = () => { S.adminVista = b.dataset.av; limpiar(); vAdmin(); main.scrollTop = 0; }); }
 function vAdmin() {
+  if (S.adminVista === 'stats') return vEstadisticas();
   S.filtro ||= { q: '', rol: '' };
-  main.innerHTML = `<section class="seccion"><h1>Administración</h1><p>Control total del club: cuentas, roles, bloqueos y códigos de monitor.</p></section>
+  main.innerHTML = `<section class="seccion"><h1>Administración</h1><p>Control total del club: cuentas, roles, bloqueos y códigos de monitor.</p>${pestanasAdmin()}</section>
     <section class="seccion" style="padding-top:6px"><h2>Personas</h2></section>
     <div class="caja"><label for="a-q" style="margin-top:0">Buscar personas</label>
       <input id="a-q" placeholder="Nombre o correo" value="${esc(S.filtro.q)}">
@@ -1072,6 +1193,7 @@ function vAdmin() {
     <section class="seccion"><h2>Códigos de monitor</h2><p>Cada código sirve para crear una sola cuenta de monitor. Puedes crear uno a mano o desde la pestaña Solicitudes.</p></section>
     <div class="caja"><form id="f-cm" novalidate><input id="cm-txt" maxlength="20" autocomplete="off" placeholder="Ej. ZARCO2026" style="text-transform:uppercase"><button class="btn">Añadir</button><button type="button" class="btn claro" id="cm-gen">Generar</button><p class="error" id="cm-err" role="alert" style="flex-basis:100%"></p></form>
       <div class="codigos" id="cm-lst"></div></div>`;
+  montarPestanasAdmin();
   let usuarios = [];
   const pinta = () => {
     const q = S.filtro.q.toLowerCase(), f = S.filtro.rol;
@@ -1159,7 +1281,7 @@ if ('serviceWorker' in navigator && isSecureContext) {
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (!recargada && navigator.serviceWorker.controller) { recargada = true; location.reload(); } });
 }
 // Comprueba si hay una versión publicada más nueva que la abierta (al abrir y al volver a la app) y, si la hay, recarga.
-const VERSION_APP = '2026-12-14-4';
+const VERSION_APP = '2026-12-14-5';
 async function mirarVersion() {
   try {
     const v = (await fetch('version.json', { cache: 'no-store' }).then(r => r.json())).v;
@@ -1168,6 +1290,18 @@ async function mirarVersion() {
 }
 mirarVersion();
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') mirarVersion(); });
+
+// ---------- Sin conexión ----------
+// Aviso arriba mientras no hay cobertura; lo que se haga se guarda en el móvil y se envía solo al volver.
+function avisoRed() {
+  const ya = $('#sinred');
+  if (navigator.onLine) { if (ya) { ya.remove(); filas(); alertar('Ya hay conexión. Se está enviando lo que guardaste sin cobertura.'); } return; }
+  if (ya) return;
+  const d = document.createElement('div'); d.id = 'sinred'; d.setAttribute('role', 'status');
+  d.innerHTML = '<b>Sin conexión.</b> Puedes seguir usando la app: lo que marques o escribas se guarda en el móvil y se envía solo cuando vuelva la cobertura.';
+  main.before(d); filas();
+}
+addEventListener('online', avisoRed); addEventListener('offline', avisoRed);
 
 // ---------- Avisos en el móvil ----------
 // Con permiso, el dispositivo se apunta (push/{uid}) y un programa en GitHub manda los avisos cada pocos minutos:
@@ -1257,7 +1391,7 @@ async function arrancar() {
   }
   B.init(u => { S.yo = u; S.chat = null; S.editando = false; S.nuevo = null; if (u) { S.tab = 'plan'; S.rolSel = u.rol; } pintar(); });
 }
-arrancar().then(ponerInstalar);
+arrancar().then(() => { ponerInstalar(); avisoRed(); });
 }
 </script>
 </body>

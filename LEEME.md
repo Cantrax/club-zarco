@@ -54,6 +54,19 @@ Para ver qué mandaría sin mandar nada, en tu ordenador: `cd servidor`, `npm in
 
 Ojo: si el repositorio es público y pasa 60 días sin cambios, GitHub pausa las tareas programadas; se reactivan en Actions con «Enable workflow».
 
+## Estadísticas (administrador)
+
+Admin → pestaña **Estadísticas**. Salen de lo que confirman las familias (Va / No va), no de quién va de verdad:
+- Número de planes, niños de media por plan, % de respuestas y niños en el club.
+- Barra por plan (van / no van) y los 3 planes con más gente.
+- Lista de niños con cuántas veces van, no van o no responden. «Falta a menudo»: en los 4 últimos planes no ha ido a 3 o más (filtro para verlos).
+
+Cada vez que se guarda un plan se copia en `planesHistorial/{fecha}`; las estadísticas cuentan desde que existe esa copia (el plan actual se añade solo al abrirlas).
+
+## Sin conexión
+
+La app guarda en el móvil lo último que vio (caché de Firestore) y abre aunque no haya cobertura. Sin conexión sale arriba un aviso amarillo; lo que se marque (Va / No va), los mensajes y los cambios del plan se guardan en el móvil con ⏳ y se envían solos al volver la cobertura. Hace falta haber abierto la app con internet al menos una vez en ese móvil.
+
 ## Dónde está cada cosa
 
 - `web/index.html`: toda la app (estilos y código).
