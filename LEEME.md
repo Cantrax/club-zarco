@@ -153,3 +153,9 @@ Los padres dan su teléfono al crear la cuenta. Los monitores lo ven en cada cha
 - En Preceptuados, si un alumno lleva **3 planes pasados seguidos sin ir** (marcado «No va» o sin responder), sale una tarjeta naranja arriba y un aviso rojo bajo su nombre.
 - Los **sábados por la mañana** (10–14 h), el servidor de avisos manda una notificación a cada monitor con sus preceptuados que se están alejando (una vez por semana).
 - El número de planes está en `RACHA_ALEJA` (index.html) y en `servidor/avisos.mjs` (el 3 del filtro).
+
+## Sin privados con alumnos
+
+- Los chats privados son solo entre monitores y familias. Los alumnos ya no tienen la pestaña Mensajes (solo ven el Plan, sin barra de pestañas).
+- Al empezar un privado, el monitor solo puede elegir familias. Los privados antiguos con alumnos ya no se muestran.
+- Las reglas de Firebase no dejan crear privados con alumnos ni escribir en los antiguos, y los alumnos no pueden leerlos.

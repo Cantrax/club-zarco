@@ -349,12 +349,12 @@ const I = {
   borrar: '<svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13"/></svg>'
 };
 const ROLES = {
-  monitor: { n: 'Monitor', d: 'Organiza el plan y habla con familias y alumnos' },
+  monitor: { n: 'Monitor', d: 'Organiza el plan y habla con las familias' },
   padre: { n: 'Padre o madre', d: 'Consulta el plan, tus grupos y los mensajes de los monitores' },
-  alumno: { n: 'Alumno', d: 'Mira el plan del viernes y los mensajes de tus monitores' }
+  alumno: { n: 'Alumno', d: 'Mira el plan del viernes' }
 };
 const TABS = {
-  alumno: [['plan', 'Plan', I.plan], ['mensajes', 'Mensajes', I.chat]],
+  alumno: [['plan', 'Plan', I.plan]],
   padre: [['plan', 'Plan', I.plan], ['chats', 'Grupos', I.grupo], ['mensajes', 'Mensajes', I.chat]],
   monitor: [['plan', 'Plan', I.plan], ['familias', 'Grupos', I.grupo], ['privados', 'Privados', I.chat], ['precep', 'Preceptuados', I.precep]]
 };
@@ -394,9 +394,6 @@ function demoBackend() {
       descripcion: 'Pruebas por equipos con linternas, pistas escondidas y merienda al final. Si llueve, lo hacemos en el pabellón.',
       llevar: 'Linterna\nRopa cómoda y abrigo\nBotella de agua', precio: '3 €' },
     privados: {
-      'monitor-demo_alumno-demo': { monitor: 'monitor-demo', monitorNombre: 'Marta', persona: 'alumno-demo', personaNombre: 'Lucía Martín', personaRol: 'alumno', msgs: [
-        { autor: 'monitor-demo', nombre: 'Marta', rol: 'monitor', texto: 'Hola Lucía, ¿puedes traer el viernes la autorización firmada?', creado: ahora - 50 * min },
-        { autor: 'alumno-demo', nombre: 'Lucía Martín', rol: 'alumno', texto: '¡Sí! Se la doy a mi madre esta noche.', creado: ahora - 42 * min }] },
       'monitor-demo_p2': { monitor: 'monitor-demo', monitorNombre: 'Marta', persona: 'p2', personaNombre: 'Ana Ruiz', personaRol: 'padre', msgs: [
         { autor: 'monitor-demo', nombre: 'Marta', rol: 'monitor', texto: 'Hola Ana, ¿Hugo tiene alguna alergia que debamos saber para la merienda?', creado: ahora - 300 * min }] },
       'm2_padre-demo': { monitor: 'm2', monitorNombre: 'Pablo Gil', persona: 'padre-demo', personaNombre: 'Javier López', personaRol: 'padre', msgs: [
@@ -791,7 +788,7 @@ function pintar() {
   if (S.yo.bloqueado && !S.yo.admin) { nav.hidden = true; main.innerHTML = `<div class="vacio">${I.admin}<h2>Cuenta bloqueada</h2><p>El administrador del club ha bloqueado esta cuenta. Si crees que es un error, habla con los monitores.</p></div>`; return; }
   const tabs = tabsDe(S.yo);
   if (!tabs.some(t => t[0] === S.tab)) S.tab = 'plan';
-  nav.hidden = false; nav.classList.toggle('muchas', tabs.length > 5);
+  nav.hidden = tabs.length < 2; nav.classList.toggle('muchas', tabs.length > 5);
   nav.innerHTML = tabs.map(([k, n, ic]) => `<button data-tab="${k}" class="${k === S.tab ? 'on' : ''}">${ic}${n}${k === 'solicitudes' ? '<span class="badge" id="badge" hidden></span>' : ''}</button>`).join('');
   if (S.yo.admin) escuchar(B.oirSolicitudes(avisoAdmin));
   if (S.chat) return vChat();
@@ -1173,10 +1170,11 @@ function vMensajes() {
 }
 
 function vPrivados() {
-  main.innerHTML = `<section class="seccion"><h1>Privados</h1><p>Escribe por privado a una familia o a un alumno. Solo los monitores pueden empezar estas conversaciones; ellos pueden contestar.</p>
+  main.innerHTML = `<section class="seccion"><h1>Privados</h1><p>Escribe por privado a una familia. Solo los monitores pueden empezar estas conversaciones; las familias pueden contestar.</p>
       <button class="btn" id="pv-nuevo" style="margin-top:14px">Nuevo mensaje privado</button></section><div id="lst"></div>`;
   let items = [];
   escuchar(B.oirPrivados(xs => {
+    xs = xs.filter(x => x.personaRol !== 'alumno');   // ya no hay privados con alumnos
     items = xs;
     $('#lst').innerHTML = listaPrivados(xs, 'Aún no has escrito a nadie por privado.');
     $('#lst').querySelectorAll('[data-id]').forEach(b => b.onclick = () => abrirPrivado(xs.find(x => x.id === b.dataset.id), true));
@@ -1185,20 +1183,18 @@ function vPrivados() {
     const d = document.createElement('div'); d.className = 'velo';
     d.innerHTML = `<div class="dialogo" role="dialog" aria-modal="true" aria-label="Elegir a quién escribir"><h2 style="font-size:22px;margin-bottom:10px">¿A quién quieres escribir?</h2>
       <input id="pv-q" placeholder="Buscar por nombre" aria-label="Buscar por nombre">
-      <div class="filtros" id="pv-f"><button data-f="" class="on">Todos</button><button data-f="padre">Familias</button><button data-f="alumno">Alumnos</button></div>
       <ul class="miembros" id="pv-lst"><li>Cargando…</li></ul><button class="btn claro ancho" id="pv-x">Cancelar</button></div>`;
     document.body.append(d);
     let gente = [], f = '';
     const pinta = () => {
       const q = d.querySelector('#pv-q').value.trim().toLowerCase();
-      const vis = gente.filter(u => !u.bloqueado && (!f || u.rol === f) && (!q || String(u.nombre).toLowerCase().includes(q))).sort((a, b) => String(a.nombre).localeCompare(String(b.nombre), 'es'));
+      const vis = gente.filter(u => !u.bloqueado && u.rol === 'padre' && (!q || String(u.nombre).toLowerCase().includes(q))).sort((a, b) => String(a.nombre).localeCompare(String(b.nombre), 'es'));
       d.querySelector('#pv-lst').innerHTML = vis.length ? vis.map(u => `<li><button class="elegir" data-u="${esc(u.id)}"><span class="av">${ini(u.nombre)}</span><span><b>${esc(u.nombre)}</b><small>${u.rol === 'padre' ? 'Familia' : 'Alumno'}${u.telefono ? ' · ' + esc(u.telefono) : ''}</small></span></button></li>`).join('') : '<li>No hay nadie con ese nombre.</li>';
     };
     const fin = B.oirPersonas(us => { gente = us; pinta(); });
     const cerrar = () => { fin(); d.remove(); };
     escuchar(() => d.isConnected && cerrar());
     d.querySelector('#pv-q').oninput = pinta;
-    d.querySelector('#pv-f').onclick = e => { const b = e.target.closest('[data-f]'); if (!b) return; f = b.dataset.f; d.querySelectorAll('#pv-f button').forEach(x => x.classList.toggle('on', x === b)); pinta(); };
     d.querySelector('#pv-x').onclick = cerrar; d.onclick = e => { if (e.target === d) cerrar(); };
     d.querySelector('#pv-lst').onclick = e => {
       const b = e.target.closest('[data-u]'); if (!b) return;
@@ -1650,7 +1646,7 @@ if ('serviceWorker' in navigator && isSecureContext) {
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (!recargada && navigator.serviceWorker.controller) { recargada = true; location.reload(); } });
 }
 // Comprueba si hay una versión publicada más nueva que la abierta (al abrir y al volver a la app) y, si la hay, recarga.
-const VERSION_APP = '2026-12-15-7';
+const VERSION_APP = '2026-12-15-8';
 async function mirarVersion() {
   try {
     const v = (await fetch('version.json', { cache: 'no-store' }).then(r => r.json())).v;

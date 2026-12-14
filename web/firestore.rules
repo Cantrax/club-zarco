@@ -168,13 +168,15 @@ service cloud.firestore {
 
     // Chats privados: solo los abre un monitor, con un padre o un alumno. Los ven ese monitor, esa persona y el administrador.
     // El id es "<uid del monitor>_<uid de la persona>", así no puede haber dos chats para la misma pareja.
+    // Privados solo entre monitores y familias (los alumnos ya no tienen privados).
     match /privados/{id} {
-      function dentroDe(d) { return d.monitor == request.auth.uid || (d.persona == request.auth.uid && activo()); }
+      function dentroDe(d) { return d.monitor == request.auth.uid || (d.persona == request.auth.uid && activo() && miRol() == 'padre'); }
       allow read: if esAdmin() || (dentro() && dentroDe(resource.data));
       allow create: if esMonitor() && nuevo().monitor == request.auth.uid
         && id == request.auth.uid + '_' + nuevo().persona
         && nuevo().keys().hasOnly(['monitor', 'monitorNombre', 'persona', 'personaNombre', 'personaRol', 'ultimo', 'actualizado', 'creado'])
-        && get(/databases/$(database)/documents/usuarios/$(nuevo().persona)).data.rol in ['padre', 'alumno'];
+        && nuevo().personaRol == 'padre'
+        && get(/databases/$(database)/documents/usuarios/$(nuevo().persona)).data.rol == 'padre';
       allow update: if dentro() && (esAdmin() || dentroDe(resource.data))
         && nuevo().diff(resource.data).affectedKeys().hasOnly(['ultimo', 'actualizado']);
       allow delete: if esAdmin() || (esMonitor() && resource.data.monitor == request.auth.uid);
@@ -182,7 +184,8 @@ service cloud.firestore {
         function chat() { return get(/databases/$(database)/documents/privados/$(id)).data; }
         allow read: if esAdmin() || (dentro() && dentroDe(chat()));
         // getAfter: el primer mensaje se manda a la vez que se crea el chat.
-        allow create: if dentro() && dentroDe(getAfter(/databases/$(database)/documents/privados/$(id)).data) && mensajeValido();
+        allow create: if dentro() && dentroDe(getAfter(/databases/$(database)/documents/privados/$(id)).data) && mensajeValido()
+          && getAfter(/databases/$(database)/documents/privados/$(id)).data.get('personaRol', '') == 'padre';
         allow delete: if esAdmin();
       }
     }
