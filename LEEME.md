@@ -171,3 +171,4 @@ Los padres dan su teléfono al crear la cuenta. Los monitores lo ven en cada cha
 - La cabecera del Plan tiene un degradado azul y mide 210 de alto.
 - Al bajar se va plegando en proporción a lo que se baja: desaparecen el chip, la fecha y el lugar, la cabecera blanca de arriba (logo y nombre) se recoge, y queda fija una barra azul de 84 con el nombre del plan a la izquierda.
 - Al volver arriba todo vuelve a su sitio. Medidas en `HERO` y la lógica en `plegarHero()` (index.html).
+- La cabecera de arriba (logo, nombre, avisos y Salir) es azul con el logo del club en blanco (dibujado en SVG dentro de index.html, `.logo`). En el Plan se vuelve transparente y queda dentro del azul de la cabecera del plan; al bajar es lo primero que desaparece. En las demás pestañas es una barra azul fina.
