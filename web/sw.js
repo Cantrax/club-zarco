@@ -2,7 +2,7 @@
 // Las páginas propias van "primero la red" (así cada publicación llega al momento) y se guardan para cuando no haya red.
 // Las librerías de Firebase llevan la versión en la dirección y no cambian: se guardan la primera vez.
 // Los datos (Firestore, inicio de sesión) nunca pasan por aquí.
-const VERSION = 'zarco-v4';
+const VERSION = 'zarco-v5';
 const BASICO = ['/', '/index.html', '/config.js', '/logo.png', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png', '/favicon.png'];
 
 self.addEventListener('install', e => {
@@ -30,12 +30,13 @@ self.addEventListener('fetch', e => {
 });
 
 // Avisos en el móvil (Firebase Cloud Messaging). Los manda servidor/avisos.mjs desde GitHub.
+// Si ya había un aviso del mismo tipo (mismo «tag»), se sustituye pero vuelve a sonar y vibrar (renotify).
 self.addEventListener('push', e => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch {}
   const m = d.data || {}, n = d.notification || {};
   e.waitUntil(self.registration.showNotification(m.titulo || n.title || 'Zarco', {
-    body: m.cuerpo || n.body || '', tag: m.tag || undefined, icon: 'icon-192.png', badge: 'icon-192.png', data: { url: m.url || './' },
+    body: m.cuerpo || n.body || '', tag: m.tag || undefined, renotify: !!m.tag, icon: 'icon-192.png', badge: 'icon-192.png', data: { url: m.url || './' },
   }));
 });
 
