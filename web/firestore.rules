@@ -64,6 +64,19 @@ service cloud.firestore {
     // Estado del programa de avisos: nadie desde la app.
     match /sistema/{doc} { allow read, write: if false; }
 
+    // Preceptuados: cada monitor solo ve y cambia los suyos; el administrador puede verlos todos.
+    match /preceptuacion/{uid} {
+      function suyo() { return esMonitor() && request.auth.uid == uid; }
+      allow read: if suyo() || esAdmin();
+      allow write: if suyo() && nuevo().keys().hasOnly(['lista', 'actualizado']) && nuevo().lista is list && nuevo().lista.size() <= 200;
+      match /ninos/{clave} {
+        allow read: if suyo() || esAdmin();
+        allow create, update: if suyo() && nuevo().keys().hasOnly(['nombre', 'meses', 'notas'])
+          && (!('meses' in nuevo()) || nuevo().meses is map) && (!('notas' in nuevo()) || (nuevo().notas is list && nuevo().notas.size() <= 300));
+        allow delete: if suyo();
+      }
+    }
+
     // Copia de cada plan por fecha, para las estadísticas.
     match /planesHistorial/{fecha} {
       allow read, write: if esMonitor();

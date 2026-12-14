@@ -54,6 +54,15 @@ Para ver qué mandaría sin mandar nada, en tu ordenador: `cd servidor`, `npm in
 
 Ojo: si el repositorio es público y pasa 60 días sin cambios, GitHub pausa las tareas programadas; se reactivan en Actions con «Enable workflow».
 
+## Preceptuados (monitores)
+
+Pestaña **Preceptuados** (solo monitores). Cada monitor:
+- Pulsa **Elegir alumnos** y marca a sus preceptuados (de todos los niños del club).
+- En la tabla marca, mes a mes del curso (septiembre a junio), si ya ha tenido la preceptuación con cada uno. Arriba de cada mes sale cuántos lleva (p. ej. 3/5); el mes actual está resaltado. Con ‹ › se cambia de curso.
+- En **Notas**, debajo de cada nombre, apunta de qué han hablado (con fecha); se pueden borrar.
+
+Solo lo ve ese monitor. El administrador puede ver los de cualquier monitor («Ver los de…»), sin cambiarlos. Se guarda en `preceptuacion/{uid}` (la lista) y `preceptuacion/{uid}/ninos/{clave}` (meses y notas).
+
 ## Estadísticas (administrador)
 
 Admin → pestaña **Estadísticas**. Salen de lo que confirman las familias (Va / No va), no de quién va de verdad:

@@ -202,6 +202,31 @@ nav button{font-size:12px}
 .miembros li:has(.elegir){padding:6px 0}
 .antigua{color:#c62828}
 .pend{color:#b26a00}
+nav.muchas button{font-size:9.5px;padding-left:0;padding-right:0;letter-spacing:-.2px}
+.pc-cab{display:flex;align-items:center;gap:8px;margin-top:14px;flex-wrap:wrap}
+.pc-cab b{font-size:16px;min-width:120px;text-align:center}.pc-cab .btn.claro{min-height:40px;padding:6px 14px;font-size:20px}
+.pc-cab #pc-elegir{margin-left:auto}
+.pc-tabla-caja{overflow-x:auto;margin:0 0 8px;-webkit-overflow-scrolling:touch}
+.pc-tabla{border-collapse:separate;border-spacing:0;min-width:100%;font-size:14px}
+.pc-tabla th,.pc-tabla td{border-bottom:1px solid var(--line);padding:8px 4px;text-align:center}
+.pc-tabla thead th{font-weight:600;font-size:13px;color:var(--mut);white-space:nowrap}.pc-tabla thead th small{display:block;font-weight:400;font-size:11px}
+.pc-tabla abbr{text-decoration:none}
+.pc-tabla tbody th,.pc-tabla thead th:first-child{position:sticky;left:0;z-index:1;background:var(--bg);text-align:left;padding-left:20px;min-width:150px;max-width:190px}
+.pc-tabla tbody th b{display:block;font-weight:600;white-space:normal}.pc-tabla tbody th small{display:block;color:var(--mut);font-weight:400;font-size:12px}
+.pc-tabla .hoy{background:light-dark(#eaf6fd,#0f2a3a)}
+.pc-tabla input[type=checkbox]{width:24px;height:24px;accent-color:#1f9d55;margin:0}
+.pc-notas-btn{font-size:13px;margin-top:2px;padding:4px 0}
+.pc-notas td{text-align:left;padding:0}
+.pc-notas-in{position:sticky;left:0;width:min(100vw,640px);box-sizing:border-box;padding:4px 20px 14px}
+.pc-notas form{display:grid;gap:8px;margin-bottom:10px}.pc-notas textarea{font:inherit;font-size:16px;width:100%;box-sizing:border-box;border:1.5px solid var(--line);border-radius:12px;padding:10px;background:var(--bg);color:var(--ink);resize:vertical}
+.pc-notas form .btn{justify-self:start;min-height:40px}
+.pc-notas ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.pc-notas li{background:var(--soft);border-radius:12px;padding:10px 12px;position:relative}
+.pc-notas li time{font-size:12px;color:var(--mut)}.pc-notas li p{margin:2px 0 0;white-space:pre-wrap}
+.pc-notas li .x{position:absolute;top:8px;right:10px}
+.pc-elegir{list-style:none;margin:10px 0;padding:0;max-height:50vh;overflow:auto}
+.pc-elegir li{border-bottom:1px solid var(--line)}.pc-elegir label{display:flex;align-items:center;gap:10px;padding:10px 2px;margin:0;font-weight:400;cursor:pointer}
+.pc-elegir input{width:22px;height:22px;accent-color:var(--blue)}
 #sinred{padding:10px 16px;background:#fff4d6;color:#5c4100;font-size:14px;border-bottom:1px solid #f0d58a}
 .sub-admin{margin-top:14px}
 .stats{padding-bottom:30px}
@@ -286,6 +311,7 @@ const diaTxt = ms => { const d = new Date(ms), h = new Date(); if (ymd(d) === ym
 const cuando = ms => ms ? (ymd(new Date(ms)) === ymd(new Date()) ? hora(ms) : new Date(ms).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })) : '';
 
 const I = {
+  precep: '<svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="17" rx="2"/><path d="M8 2.5v3M16 2.5v3M4 9h16"/><path d="M8.5 14l2 2 4-4"/></svg>',
   campana: '<svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg>',
   monitor: '<svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="3.5"/><path d="M5 21v-1.5A5.5 5.5 0 0 1 10.5 14h3a5.5 5.5 0 0 1 5.5 5.5V21"/><path d="M12 14l-1.5 3.5L12 19l1.5-1.5z"/></svg>',
   padre: '<svg viewBox="0 0 24 24"><circle cx="8.5" cy="7" r="3"/><circle cx="17" cy="10" r="2.3"/><path d="M3 20v-1a5 5 0 0 1 5-5h1a5 5 0 0 1 5 5v1"/><path d="M15 20v-.5a3.5 3.5 0 0 1 3.5-3.5h0a3 3 0 0 1 3 3v1"/></svg>',
@@ -308,7 +334,7 @@ const ROLES = {
 const TABS = {
   alumno: [['plan', 'Plan', I.plan], ['mensajes', 'Mensajes', I.chat]],
   padre: [['plan', 'Plan', I.plan], ['chats', 'Grupos', I.grupo], ['mensajes', 'Mensajes', I.chat]],
-  monitor: [['plan', 'Plan', I.plan], ['familias', 'Grupos', I.grupo], ['privados', 'Privados', I.chat]]
+  monitor: [['plan', 'Plan', I.plan], ['familias', 'Grupos', I.grupo], ['privados', 'Privados', I.chat], ['precep', 'Preceptuados', I.precep]]
 };
 const tabsDe = u => u.admin ? [...TABS.monitor, ['solicitudes', 'Solicitudes', I.buzon], ['admin', 'Admin', I.admin]] : TABS[u.rol];
 const ERR = {
@@ -377,6 +403,8 @@ function demoBackend() {
     asis: { [proxViernes()]: { 'lucia.martin': { nombre: 'Lucía Martín', va: true, por: 'alumno-demo', porNombre: 'Lucía Martín', porRol: 'alumno', actualizado: ahora - 60 * min },
       'hugo.sanz': { nombre: 'Hugo Sanz', va: false, por: 'p2', porNombre: 'Ana Ruiz', porRol: 'padre', actualizado: ahora - 90 * min } } },
     historial: {},
+    precep: { 'monitor-demo': { lista: [{ clave: 'lucia.martin', nombre: 'Lucía Martín' }, { clave: 'daniel.ortega', nombre: 'Daniel Ortega Ruiz' }],
+      ninos: { 'lucia.martin': { nombre: 'Lucía Martín', meses: { [ymd(new Date()).slice(0, 7)]: true }, notas: [{ id: 'n1', texto: 'Va bien en clase; le preocupa el examen de mates.', fecha: ahora - 3 * 864e5 }] } } } },
     miembros: { c1: { 'padre-demo': { nombre: 'Javier López', telefono: '611 222 333' }, p2: { nombre: 'Ana Ruiz', telefono: '622 444 555' } } }
   };
   // Historial de prueba: los 8 viernes anteriores con respuestas inventadas.
@@ -423,6 +451,11 @@ function demoBackend() {
     async salir() { yo = null; cbU(null); },
     oirPlan: cb => oir(() => cb(db.plan)),
     async guardarPlan(p) { db.plan = p; db.historial[p.fecha] = { fecha: p.fecha, titulo: p.titulo, lugar: p.lugar }; emit(); },
+    oirPrecep: (uid, cb) => oir(() => { const p = db.precep[uid] || { lista: [], ninos: {} }; cb({ lista: [...p.lista], ninos: JSON.parse(JSON.stringify(p.ninos)) }); }),
+    async guardarPrecep(lista) { (db.precep[yo.uid] ||= { lista: [], ninos: {} }).lista = lista; emit(); },
+    async marcarMes(clave, nombre, mes, v) { const p = (db.precep[yo.uid] ||= { lista: [], ninos: {} }), n = (p.ninos[clave] ||= { nombre, meses: {}, notas: [] }); (n.meses ||= {})[mes] = v; emit(); },
+    async nuevaNota(clave, nombre, texto) { const p = (db.precep[yo.uid] ||= { lista: [], ninos: {} }), n = (p.ninos[clave] ||= { nombre, meses: {}, notas: [] }); (n.notas ||= []).push({ id: 'n' + Date.now(), texto, fecha: Date.now() }); emit(); },
+    async borrarNota(clave, nota) { const n = db.precep[yo.uid]?.ninos[clave]; if (n) n.notas = n.notas.filter(x => x.id !== nota.id); emit(); },
     async estadisticas() { return { planes: Object.values(db.historial).sort((a, b) => a.fecha.localeCompare(b.fecha)), resp: JSON.parse(JSON.stringify(db.asis)) }; },
     oirMensajes: (ruta, cb) => oir(() => { const o = db[ruta[0]][ruta[1]]; if (o) conId(o.msgs); cb(o ? o.msgs.slice() : []); }),
     async borrarMensaje(ruta, id) { const o = db[ruta[0]][ruta[1]]; o.msgs = o.msgs.filter(m => m.id !== id); emit(); },
@@ -516,6 +549,20 @@ async function firebaseBackend(cfg, adminUid) {
       b.set(F.doc(db, 'planesHistorial', p.fecha), { fecha: p.fecha, titulo: p.titulo, lugar: p.lugar || '', guardado: F.serverTimestamp() });
       return alaCola(b.commit());
     },
+    // Preceptuación: cada monitor tiene su lista (preceptuacion/{uid}) y una ficha por niño (…/ninos/{clave}) con los meses y las notas.
+    oirPrecep(uid, cb) {
+      let lista = null, ninos = null;
+      const da = () => { if (lista && ninos) cb({ lista, ninos }); };
+      const a = F.onSnapshot(F.doc(db, 'preceptuacion', uid), { includeMetadataChanges: true }, d => { lista = d.data()?.lista || []; da(); }, () => { lista = []; da(); });
+      const b = F.onSnapshot(F.collection(db, 'preceptuacion', uid, 'ninos'), { includeMetadataChanges: true },
+        s => { ninos = Object.fromEntries(s.docs.map(d => [d.id, { ...d.data(), pendiente: d.metadata.hasPendingWrites }])); da(); }, () => { ninos = {}; da(); });
+      return () => { a(); b(); };
+    },
+    guardarPrecep: lista => alaCola(F.setDoc(F.doc(db, 'preceptuacion', yo.uid), { lista, actualizado: F.serverTimestamp() })),
+    marcarMes: (clave, nombre, mes, v) => alaCola(F.setDoc(F.doc(db, 'preceptuacion', yo.uid, 'ninos', clave), { nombre, meses: { [mes]: v } }, { merge: true })),
+    nuevaNota: (clave, nombre, texto) => alaCola(F.setDoc(F.doc(db, 'preceptuacion', yo.uid, 'ninos', clave),
+      { nombre, notas: F.arrayUnion({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), texto, fecha: Date.now() }) }, { merge: true })),
+    borrarNota: (clave, nota) => alaCola(F.updateDoc(F.doc(db, 'preceptuacion', yo.uid, 'ninos', clave), { notas: F.arrayRemove(nota) })),
     async estadisticas() {
       const planes = (await F.getDocs(F.collection(db, 'planesHistorial'))).docs.map(d => ({ ...datos(d), fecha: d.id }));
       // El plan actual entra en el historial aunque se creara antes de existir las estadísticas.
@@ -645,11 +692,11 @@ function pintar() {
   if (S.yo.bloqueado && !S.yo.admin) { nav.hidden = true; main.innerHTML = `<div class="vacio">${I.admin}<h2>Cuenta bloqueada</h2><p>El administrador del club ha bloqueado esta cuenta. Si crees que es un error, habla con los monitores.</p></div>`; return; }
   const tabs = tabsDe(S.yo);
   if (!tabs.some(t => t[0] === S.tab)) S.tab = 'plan';
-  nav.hidden = false;
+  nav.hidden = false; nav.classList.toggle('muchas', tabs.length > 5);
   nav.innerHTML = tabs.map(([k, n, ic]) => `<button data-tab="${k}" class="${k === S.tab ? 'on' : ''}">${ic}${n}${k === 'solicitudes' ? '<span class="badge" id="badge" hidden></span>' : ''}</button>`).join('');
   if (S.yo.admin) escuchar(B.oirSolicitudes(avisoAdmin));
   if (S.chat) return vChat();
-  ({ plan: vPlan, mensajes: vMensajes, privados: vPrivados, chats: vChatsPadre, familias: vFamilias, solicitudes: vSolicitudes, admin: vAdmin })[S.tab]();
+  ({ plan: vPlan, mensajes: vMensajes, privados: vPrivados, precep: vPrecep, chats: vChatsPadre, familias: vFamilias, solicitudes: vSolicitudes, admin: vAdmin })[S.tab]();
 }
 // Aviso al administrador de solicitudes de código pendientes: número en la pestaña Admin, título de la pestaña del navegador y un aviso flotante.
 const vistas = new Set();
@@ -1074,6 +1121,93 @@ function vChat() {
   };
   if (matchMedia('(pointer:fine)').matches) $('#m-txt').focus();
 }
+// ---------- Preceptuados (monitores) ----------
+// Cada monitor elige a sus preceptuados y marca, mes a mes del curso, si ya ha tenido la preceptuación con cada uno.
+// Debajo de cada nombre apunta notas de lo que hablan. Solo lo ven ese monitor y el administrador.
+const MESES = ['Septiembre', 'Octubre', 'Noviembre', 'Diciembre', 'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio'];
+const cursoDe = d => d.getMonth() >= 7 ? d.getFullYear() : d.getFullYear() - 1;   // de agosto en adelante cuenta el curso nuevo
+const mesesCurso = ini => MESES.map((n, i) => { const m = (8 + i) % 12, y = ini + (8 + i >= 12 ? 1 : 0); return { clave: `${y}-${String(m + 1).padStart(2, '0')}`, n }; });
+function vPrecep() {
+  S.precep ||= { curso: cursoDe(new Date()), de: S.yo.uid, abiertas: {} };
+  const P = S.precep, mio = P.de === S.yo.uid;
+  main.innerHTML = `<section class="seccion"><h1>Preceptuados</h1><p>${mio ? 'Marca cada mes si ya has tenido la preceptuación con cada uno y apunta de qué habéis hablado. Solo lo ves tú (y el administrador).' : 'Estás viendo los preceptuados de otro monitor. Solo puedes mirarlos.'}</p>
+    ${S.yo.admin ? '<label for="pc-de">Ver los de</label><select id="pc-de"><option>Cargando…</option></select>' : ''}
+    <div class="pc-cab"><button class="btn claro" id="pc-ant" aria-label="Curso anterior">‹</button><b>Curso ${P.curso}-${String(P.curso + 1).slice(2)}</b><button class="btn claro" id="pc-sig" aria-label="Curso siguiente">›</button>
+    ${mio ? '<button class="btn" id="pc-elegir">Elegir alumnos</button>' : ''}</div></section>
+    <div id="pc"><p class="ayuda" style="padding:0 20px">Cargando…</p></div>`;
+  $('#pc-ant').onclick = () => { P.curso--; pintaP(); };
+  $('#pc-sig').onclick = () => { P.curso++; pintaP(); };
+  let datos = null, ninos = null;
+  const hoyMes = ymd(new Date()).slice(0, 7);
+  function pintaP() {
+    const cab = main.querySelector('.pc-cab b'); if (cab) cab.textContent = `Curso ${P.curso}-${String(P.curso + 1).slice(2)}`;
+    const el = $('#pc'); if (!el || !datos) return;
+    const meses = mesesCurso(P.curso), lista = [...datos.lista].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+    if (!lista.length) { el.innerHTML = `<p class="vacio">${mio ? 'Aún no tienes preceptuados. Pulsa «Elegir alumnos» para añadirlos.' : 'Este monitor no tiene preceptuados.'}</p>`; return; }
+    const hechos = mes => lista.filter(a => datos.ninos[a.clave]?.meses?.[mes]).length;
+    el.innerHTML = `<div class="pc-tabla-caja"><table class="pc-tabla">
+      <thead><tr><th scope="col">Alumno</th>${meses.map(m => `<th scope="col" class="${m.clave === hoyMes ? 'hoy' : ''}" title="${m.n}"><abbr title="${m.n}">${m.n.slice(0, 3)}</abbr><small>${hechos(m.clave)}/${lista.length}</small></th>`).join('')}</tr></thead>
+      <tbody>${lista.map(a => {
+        const f = datos.ninos[a.clave] || {}, notas = [...(f.notas || [])].sort((x, y) => y.fecha - x.fecha), ab = P.abiertas[a.clave];
+        const total = meses.filter(m => f.meses?.[m.clave]).length;
+        return `<tr><th scope="row"><b>${esc(a.nombre)}</b><small>${total} de ${meses.length}${f.pendiente ? ' · ⏳' : ''}</small>
+            <button class="enlace pc-notas-btn" data-ab="${esc(a.clave)}" aria-expanded="${!!ab}">${ab ? 'Ocultar notas' : `Notas${notas.length ? ` (${notas.length})` : ''}`}</button></th>
+          ${meses.map(m => `<td class="${m.clave === hoyMes ? 'hoy' : ''}"><input type="checkbox" aria-label="${esc(a.nombre)}, ${m.n}" data-k="${esc(a.clave)}" data-n="${esc(a.nombre)}" data-mes="${m.clave}" ${f.meses?.[m.clave] ? 'checked' : ''} ${mio ? '' : 'disabled'}></td>`).join('')}</tr>
+          ${ab ? `<tr class="pc-notas"><td colspan="${meses.length + 1}"><div class="pc-notas-in">
+            ${mio ? `<form data-nota="${esc(a.clave)}" data-n="${esc(a.nombre)}"><textarea maxlength="1000" rows="2" placeholder="¿De qué habéis hablado?" aria-label="Nueva nota sobre ${esc(a.nombre)}"></textarea><button class="btn">Guardar nota</button></form>` : ''}
+            ${notas.length ? `<ul>${notas.map(x => `<li><time>${esc(new Date(x.fecha).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' }))}</time><p>${esc(x.texto)}</p>${mio ? `<button class="x" data-borra-nota="${esc(a.clave)}" data-id="${esc(x.id)}" aria-label="Borrar nota">Borrar</button>` : ''}</li>`).join('')}</ul>` : '<p class="ayuda">Aún no hay notas.</p>'}
+          </div></td></tr>` : ''}`;
+      }).join('')}</tbody></table></div>
+      <p class="ayuda" style="padding:0 20px">Desliza la tabla a los lados para ver todos los meses. El mes actual está resaltado.</p>`;
+    el.querySelectorAll('[data-ab]').forEach(b => b.onclick = () => { P.abiertas[b.dataset.ab] = !P.abiertas[b.dataset.ab]; pintaP(); if (P.abiertas[b.dataset.ab]) el.querySelector(`form[data-nota="${CSS.escape(b.dataset.ab)}"] textarea`)?.focus(); });
+    el.querySelectorAll('input[data-mes]').forEach(c => c.onchange = () => B.marcarMes(c.dataset.k, c.dataset.n, c.dataset.mes, c.checked).catch(x => { alertar(msgErr(x)); c.checked = !c.checked; }));
+    el.querySelectorAll('form[data-nota]').forEach(f => f.onsubmit = async e => {
+      e.preventDefault();
+      const t = f.querySelector('textarea'), txt = t.value.trim(); if (!txt) return t.focus();
+      t.value = '';
+      try { await B.nuevaNota(f.dataset.nota, f.dataset.n, txt); } catch (x) { t.value = txt; alertar(msgErr(x)); }
+    });
+    el.querySelectorAll('[data-borra-nota]').forEach(b => b.onclick = () => {
+      const nota = (datos.ninos[b.dataset.borraNota]?.notas || []).find(x => x.id === b.dataset.id); if (!nota) return;
+      confirmar('¿Borrar esta nota? No se puede recuperar.', 'Borrar', () => B.borrarNota(b.dataset.borraNota, nota));
+    });
+  }
+  // Ventana para elegir preceptuados de entre todos los niños del club
+  function elegir() {
+    const d = document.createElement('div'); d.className = 'velo';
+    const sel = new Set(datos.lista.map(a => a.clave));
+    const todos = [...(ninos || new Map())].map(([clave, nombre]) => ({ clave, nombre }));
+    datos.lista.forEach(a => { if (!todos.some(x => x.clave === a.clave)) todos.push(a); });
+    todos.sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
+    d.innerHTML = `<div class="dialogo" role="dialog" aria-modal="true" aria-label="Elegir preceptuados"><h2 style="font-size:24px;margin-bottom:8px">Tus preceptuados</h2>
+      <input id="pe-q" placeholder="Buscar por nombre" autocomplete="off"><ul class="pc-elegir" id="pe-l"></ul>
+      <div class="botones"><button class="btn" id="pe-ok">Guardar</button><button class="btn claro" id="pe-no">Cancelar</button></div></div>`;
+    const pinta = () => {
+      const q = d.querySelector('#pe-q').value.trim().toLowerCase();
+      d.querySelector('#pe-l').innerHTML = todos.filter(x => !q || x.nombre.toLowerCase().includes(q)).map(x => `<li><label><input type="checkbox" value="${esc(x.clave)}" ${sel.has(x.clave) ? 'checked' : ''}> ${esc(x.nombre)}</label></li>`).join('')
+        || '<li class="ayuda">No hay alumnos con ese nombre.</li>';
+    };
+    d.addEventListener('change', e => { if (e.target.type === 'checkbox') e.target.checked ? sel.add(e.target.value) : sel.delete(e.target.value); });
+    d.querySelector('#pe-q').oninput = pinta;
+    d.querySelector('#pe-no').onclick = () => d.remove();
+    d.querySelector('#pe-ok').onclick = async () => {
+      const lista = todos.filter(x => sel.has(x.clave)).map(({ clave, nombre }) => ({ clave, nombre }));
+      try { await B.guardarPrecep(lista); d.remove(); } catch (x) { alertar(msgErr(x)); }
+    };
+    d.onclick = e => { if (e.target === d) d.remove(); };
+    pinta(); document.body.append(d); d.querySelector('#pe-q').focus();
+  }
+  const el = $('#pc-elegir'); if (el) el.onclick = () => datos && elegir();
+  escuchar(B.oirPrecep(P.de, x => { datos = x; pintaP(); }));
+  escuchar(B.oirPersonas(us => { ninos = mapaNinos(us); }));
+  if (S.yo.admin) escuchar(B.oirUsuarios(us => {
+    const s = $('#pc-de'); if (!s) return;
+    const mons = us.filter(u => u.rol === 'monitor').sort((a, b) => String(a.nombre).localeCompare(String(b.nombre), 'es'));
+    s.innerHTML = mons.map(u => `<option value="${esc(u.id)}" ${u.id === P.de ? 'selected' : ''}>${esc(u.nombre)}${u.id === S.yo.uid ? ' (tú)' : ''}</option>`).join('');
+    s.onchange = () => { P.de = s.value; P.abiertas = {}; limpiar(); vPrecep(); };
+  }));
+}
+
 // ---------- Estadísticas (administrador) ----------
 // Salen de lo que confirman los padres en cada plan (Va / No va) y del historial de planes.
 function vEstadisticas() {
@@ -1281,7 +1415,7 @@ if ('serviceWorker' in navigator && isSecureContext) {
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (!recargada && navigator.serviceWorker.controller) { recargada = true; location.reload(); } });
 }
 // Comprueba si hay una versión publicada más nueva que la abierta (al abrir y al volver a la app) y, si la hay, recarga.
-const VERSION_APP = '2026-12-14-5';
+const VERSION_APP = '2026-12-15-1';
 async function mirarVersion() {
   try {
     const v = (await fetch('version.json', { cache: 'no-store' }).then(r => r.json())).v;
@@ -1389,7 +1523,7 @@ async function arrancar() {
     try { B = await firebaseBackend(cfg, adminUid); }
     catch { main.innerHTML = '<p class="vacio">No se ha podido conectar. Comprueba tu conexión y recarga.</p>'; return; }
   }
-  B.init(u => { S.yo = u; S.chat = null; S.editando = false; S.nuevo = null; if (u) { S.tab = 'plan'; S.rolSel = u.rol; } pintar(); });
+  B.init(u => { S.yo = u; S.chat = null; S.precep = null; S.editando = false; S.nuevo = null; if (u) { S.tab = 'plan'; S.rolSel = u.rol; } pintar(); });
 }
 arrancar().then(() => { ponerInstalar(); avisoRed(); });
 }
