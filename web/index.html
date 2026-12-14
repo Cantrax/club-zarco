@@ -2,6 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
+<meta name="color-scheme" content="only light">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Club Zarco</title>
 <meta name="theme-color" content="#019cdf">
@@ -16,14 +17,14 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;
+:root{color-scheme:light;
   --blue:#019cdf;--blue-d:#0379b3;--sun:#ffd23f;
   --bg:light-dark(#ffffff,#0b1720);--soft:light-dark(#f1f5f8,#132430);--line:light-dark(#e1e8ed,#213746);
   --ink:light-dark(#0e1a23,#e8f1f6);--mut:light-dark(#5a6a76,#93a7b4);--card:light-dark(#ffffff,#102029)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root,:root[data-theme]{color-scheme:light}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%;margin:0}
-body{background:var(--soft);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow:hidden}
+body{background:#fff;color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow:hidden}
 h1,h2,h3{font-family:Outfit,Inter,sans-serif;line-height:1.08;margin:0}
 button,input,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
@@ -1765,7 +1766,7 @@ if ('serviceWorker' in navigator && isSecureContext) {
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (!recargada && navigator.serviceWorker.controller) { recargada = true; location.reload(); } });
 }
 // Comprueba si hay una versión publicada más nueva que la abierta (al abrir y al volver a la app) y, si la hay, recarga.
-const VERSION_APP = '2026-12-15-11';
+const VERSION_APP = '2026-12-15-12';
 async function mirarVersion() {
   try {
     const v = (await fetch('version.json', { cache: 'no-store' }).then(r => r.json())).v;
