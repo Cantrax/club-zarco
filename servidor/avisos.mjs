@@ -125,4 +125,9 @@ for (const [uid, lista] of Object.entries(porUsuario)) {
 }
 
 if (!PRUEBA) await estadoRef.set(nuevoEstado, { merge: true });
-console.log(`Avisos: ${avisos.length} pendientes, ${enviados} entregados, ${fallidos} fallidos (desde ${desde.toDate().toISOString()}).`);
+// Resumen sin nombres ni textos (el registro de GitHub de un repositorio público lo puede ver cualquiera).
+const tipos = {}; for (const a of avisos) { const t = a.tag.split('-')[0]; tipos[t] = (tipos[t] || 0) + 1; }
+const sinMovil = avisos.filter(a => !dispositivos[a.uid]).length;
+console.log(`Plan: ${plan ? `fecha ${plan.fecha}, editado ${plan.editado ? plan.editado.toDate().toISOString() : 'nunca'}` : 'no hay'}.`);
+console.log(`Avisos por tipo: ${JSON.stringify(tipos)}. Personas con avisos activados: ${Object.keys(dispositivos).length}. Avisos para gente sin avisos activados: ${sinMovil}.`);
+console.log(`Avisos: ${avisos.length} pendientes, ${enviados} entregados, ${fallidos} fallidos (desde ${desde.toDate().toISOString()} hasta ${ahora.toDate().toISOString()}).`);
