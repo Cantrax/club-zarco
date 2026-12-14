@@ -20,11 +20,11 @@
 :root{color-scheme:light;
   --blue:#019cdf;--blue-d:#0379b3;--sun:#ffd23f;
   --bg:light-dark(#ffffff,#0b1720);--soft:light-dark(#f1f5f8,#132430);--line:light-dark(#e1e8ed,#213746);
-  --ink:light-dark(#0e1a23,#e8f1f6);--mut:light-dark(#5a6a76,#93a7b4);--card:light-dark(#ffffff,#102029)}
+  --ink:light-dark(#0e1a23,#e8f1f6);--mut:light-dark(#5a6a76,#93a7b4);--card:rgba(255,255,255,.74)}
 :root,:root[data-theme]{color-scheme:light}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%;margin:0}
-body{background:#fff;color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow:hidden}
+body{background:#fbfdff;color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow:hidden}
 h1,h2,h3{font-family:Outfit,Inter,sans-serif;line-height:1.08;margin:0}
 button,input,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
@@ -88,6 +88,12 @@ input:focus,textarea:focus{border-color:var(--blue);outline:none}
 .hero h1{font-size:clamp(32px,8.5vw,48px);font-weight:700}
 .hero .lugar{display:flex;gap:8px;align-items:center;margin-top:14px;font-size:16px}
 .hero .lugar svg{width:20px;height:20px;flex:none}
+/* Fondo animado (manchas de luz, círculos, aros y puntitos) y tarjetas con efecto cristal */
+#fondo{position:fixed;inset:0;width:100vw;height:100vh;z-index:0;pointer-events:none}
+#app{position:relative;z-index:1;background:transparent!important}
+nav{background:rgba(255,255,255,.85)!important;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-top-color:rgba(1,156,223,.12)!important}
+.horas,.rol,.st-cards div,.tarjeta-avisos,.cuenta-asis button,.cuentas-dispo div,.nino,.lista li,.contactos li,.usuarios>li{backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.horas,.rol,.st-cards div{border-color:rgba(1,156,223,.12)}
 .hero.plegable{position:sticky;top:0;z-index:4;height:calc(210px + var(--hh,60px));padding:0;border-radius:0 0 28px 28px;background:#0a6fb8;line-height:1.2}
 .hero.plegable::after{display:none}
 .hero.plegable>*{position:absolute;left:20px;margin:0;white-space:nowrap}
@@ -360,6 +366,7 @@ nav button svg{transition:transform .25s cubic-bezier(.2,.8,.2,1.4)}nav button.o
 </style>
 </head>
 <body>
+<canvas id="fondo" aria-hidden="true"></canvas>
 <div id="app">
   <header><span class="logo" role="img" aria-label="Club Zarco"><svg viewBox="0 0 200 124" aria-hidden="true"><polygon points="0,0 133,0 25,124 22,124"/><polygon points="160,0 168,0 200,124 52,124"/></svg><span>club<b>zarco</b></span></span><div id="yo"></div></header>
   <main id="main"><p class="vacio">Cargando…</p></main>
@@ -1389,6 +1396,49 @@ new MutationObserver(() => {
   const b = main.querySelector(`${toque.sel}.si, ${toque.sel}.no`); if (b && !b.classList.contains('pop')) { b.classList.add('pop'); toque = null; }
 }).observe(main, { childList: true, subtree: true });
 
+// ---------- Fondo animado ----------
+// Manchas de luz difuminadas, círculos suaves, aros finos y puntitos en azules pastel que flotan muy despacio.
+// Se para cuando la app no está en pantalla y se queda quieto si el móvil tiene «reducir movimiento».
+function fondoAnimado() {
+  const cv = $('#fondo'); if (!cv || !cv.getContext) return;
+  const cx = cv.getContext('2d'), quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let W = 0, H = 0;
+  const medir = () => { const dpr = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * dpr; cv.height = H * dpr; cx.setTransform(dpr, 0, 0, dpr, 0, 0); };
+  medir(); addEventListener('resize', medir);
+  const rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.floor(Math.random() * a.length)];
+  const pastel = ['#bfe6fb', '#9fd6f2', '#cfe0ff', '#a9e4f2', '#d9effc', '#8ccbee'], fuerte = ['#019cdf', '#4cb7ea', '#2f8fd8', '#7fc8f0'];
+  const escala = Math.max(1, (W * H) / (375 * 760));   // en pantallas grandes, más formas
+  const nueva = tipo => {
+    const o = { tipo, x: rnd(0, W), y: rnd(0, H), fx: rnd(.0003, .0009), fy: rnd(.0003, .0009), ax: rnd(20, 70), ay: rnd(20, 70), ph: rnd(0, 6.28), dx: rnd(-.08, .08), dy: rnd(-.12, -.03) };
+    if (tipo === 'luz') Object.assign(o, { r: rnd(90, 150), c: pick(pastel), a: rnd(.45, .7), ax: o.ax * 1.6, ay: o.ay * 1.6 });
+    if (tipo === 'disco') Object.assign(o, { r: rnd(14, 38), c: pick(pastel), a: rnd(.5, .8) });
+    if (tipo === 'aro') Object.assign(o, { r: rnd(12, 34), c: pick(fuerte), a: rnd(.22, .4) });
+    if (tipo === 'punto') Object.assign(o, { r: rnd(2, 4.5), c: pick(fuerte), a: rnd(.35, .6), dy: rnd(-.25, -.08) });
+    return o;
+  };
+  const n = k => Math.round(k * escala);
+  const els = [...Array(n(5))].map(() => nueva('luz')).concat([...Array(n(12))].map(() => nueva('disco')), [...Array(n(9))].map(() => nueva('aro')), [...Array(n(22))].map(() => nueva('punto')));
+  const rgba = (h, a) => { const v = parseInt(h.slice(1), 16); return `rgba(${v >> 16},${v >> 8 & 255},${v & 255},${a})`; };
+  const t0 = performance.now(); let ultimo = t0;
+  const paso = t => {
+    const dt = t - t0, k = Math.min(3, (t - ultimo) / 16.7); ultimo = t;
+    cx.clearRect(0, 0, W, H);
+    for (const e of els) {
+      e.x += e.dx * k; e.y += e.dy * k; const m = e.r + 80;
+      if (e.y < -m) e.y = H + m; if (e.y > H + m) e.y = -m; if (e.x < -m) e.x = W + m; if (e.x > W + m) e.x = -m;
+      const px = e.x + Math.sin(dt * e.fx + e.ph) * e.ax, py = e.y + Math.cos(dt * e.fy + e.ph) * e.ay;
+      cx.beginPath(); cx.arc(px, py, e.r, 0, 7);
+      if (e.tipo === 'luz') { const g = cx.createRadialGradient(px, py, 0, px, py, e.r); g.addColorStop(0, rgba(e.c, e.a)); g.addColorStop(.55, rgba(e.c, e.a * .45)); g.addColorStop(1, rgba(e.c, 0)); cx.fillStyle = g; cx.fill(); }
+      else if (e.tipo === 'disco') { const g = cx.createLinearGradient(px - e.r, py - e.r, px + e.r, py + e.r); g.addColorStop(0, rgba('#ffffff', e.a)); g.addColorStop(1, rgba(e.c, e.a)); cx.fillStyle = g; cx.fill(); }
+      else if (e.tipo === 'aro') { cx.strokeStyle = rgba(e.c, e.a); cx.lineWidth = 1.4; cx.stroke(); }
+      else { cx.fillStyle = rgba(e.c, e.a * (.75 + .25 * Math.sin(dt * .002 + e.ph))); cx.fill(); }
+    }
+    if (!quieto && !document.hidden) requestAnimationFrame(paso);
+  };
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && !quieto) { ultimo = performance.now(); requestAnimationFrame(paso); } });
+  requestAnimationFrame(paso);
+}
+
 // ---------- Teléfono de contacto ----------
 // Los monitores que se registraron antes de pedirlo lo añaden desde el plan. Cualquiera lo cambia tocando su nombre arriba.
 const tarjetaTelefono = () => S.yo.rol === 'monitor' && !S.yo.telefono ? `<div class="tarjeta-avisos" id="t-tel">${I.campana}<div><b>Añade tu teléfono de contacto</b><p>Las familias lo verán en la app para llamarte o escribirte por WhatsApp.</p>
@@ -1766,7 +1816,7 @@ if ('serviceWorker' in navigator && isSecureContext) {
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (!recargada && navigator.serviceWorker.controller) { recargada = true; location.reload(); } });
 }
 // Comprueba si hay una versión publicada más nueva que la abierta (al abrir y al volver a la app) y, si la hay, recarga.
-const VERSION_APP = '2026-12-15-12';
+const VERSION_APP = '2026-12-15-13';
 async function mirarVersion() {
   try {
     const v = (await fetch('version.json', { cache: 'no-store' }).then(r => r.json())).v;
@@ -1874,6 +1924,7 @@ async function arrancar() {
     try { B = await firebaseBackend(cfg, adminUid); }
     catch { main.innerHTML = '<p class="vacio">No se ha podido conectar. Comprueba tu conexión y recarga.</p>'; return; }
   }
+  fondoAnimado();
   B.init(u => { S.yo = u; S.chat = null; S.precep = null; S.editando = false; S.nuevo = null; if (u) { S.tab = 'plan'; S.rolSel = u.rol; } pintar(); });
 }
 arrancar().then(() => { ponerInstalar(); avisoRed(); });
