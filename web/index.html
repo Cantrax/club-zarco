@@ -202,6 +202,12 @@ nav button{font-size:12px}
 .miembros li:has(.elegir){padding:6px 0}
 .antigua{color:#c62828}
 .pend{color:#b26a00}
+.tocable{cursor:pointer}
+.tt-f{display:flex;gap:8px;margin-top:4px}.tt-f input{flex:1;min-width:0}
+.contactos{list-style:none;margin:0;padding:0 20px 24px}
+.contactos li{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.contactos li>div{flex:1;min-width:120px}.contactos b{display:block}.contactos li>div a{color:var(--mut);font-size:14px;white-space:nowrap}
+.contactos .btn{min-height:40px;padding:6px 12px;font-size:14px}
 nav.muchas button{font-size:9.5px;padding-left:0;padding-right:0;letter-spacing:-.2px}
 .pc-cab{display:flex;align-items:center;gap:8px;margin-top:14px;flex-wrap:wrap}
 .pc-cab b{font-size:16px;min-width:120px;text-align:center}.pc-cab .btn.claro{min-height:40px;padding:6px 14px;font-size:20px}
@@ -388,7 +394,7 @@ function demoBackend() {
     },
     usuarios: {
       'monitor-demo': { nombre: 'Marta', correo: 'marta@ejemplo.com', rol: 'monitor' },
-      'm2': { nombre: 'Pablo Gil', correo: 'pablo@ejemplo.com', rol: 'monitor' },
+      'm2': { nombre: 'Pablo Gil', correo: 'pablo@ejemplo.com', telefono: '633 777 888', rol: 'monitor' },
       'p2': { nombre: 'Ana Ruiz', correo: 'ana@ejemplo.com', telefono: '622 444 555', rol: 'padre', hijos: [{ nombre: 'Hugo', apellido: 'Sanz' }, { nombre: 'Marta', apellido: 'Sanz' }], hijosClaves: ['hugo.sanz', 'marta.sanz'] },
       'padre-demo': { nombre: 'Javier López', correo: 'javier@ejemplo.com', telefono: '611 222 333', rol: 'padre', hijos: [{ nombre: 'Lucía Martín', clave: 'lucia.martin' }], hijosClaves: ['lucia.martin'] },
       'alumno-demo': { nombre: 'Lucía Martín', usuario: 'lucia.martin', clave: 'lucia.martin', rol: 'alumno' },
@@ -469,6 +475,9 @@ function demoBackend() {
     async borrarChat(id) { delete db.chats[id]; emit(); },
     oirUsuarios: cb => oir(() => cb(Object.entries(db.usuarios).map(([id, u]) => ({ id, ...u })))),
     async cambiarUsuario(id, c) { Object.assign(db.usuarios[id], c); emit(); },
+    oirContactos: cb => oir(() => cb(Object.entries(db.usuarios).filter(([, u]) => u.rol === 'monitor' && !u.bloqueado && u.telefono).map(([id, u]) => ({ id, nombre: u.nombre, telefono: u.telefono })))),
+    async guardarTelefono(t) { yo.telefono = t; if (db.usuarios[yo.uid]) db.usuarios[yo.uid].telefono = t; emit(); },
+    async ponerContacto() {},
     async borrarUsuario(id) { delete db.usuarios[id]; emit(); },
     oirCodigosMonitor: cb => oir(() => cb(Object.entries(db.codigosMonitor).map(([id, c]) => ({ id, ...c })))),
     async crearCodigoMonitor(c, para = '') { db.codigosMonitor[c] ||= { para }; emit(); },
@@ -509,6 +518,12 @@ async function firebaseBackend(cfg, adminUid) {
   const ms = t => t?.toMillis ? t.toMillis() : (t || 0);
   const datos = d => d.data({ serverTimestamps: 'estimate' });
   let yo = null, cbU, ocupado = false;
+  // El administrador mantiene contactosMonitores al día al bloquear o cambiar el rol de alguien.
+  const contactoAlDia = async id => {
+    const u = (await F.getDoc(F.doc(db, 'usuarios', id))).data(), ref = F.doc(db, 'contactosMonitores', id);
+    if (u && u.rol === 'monitor' && !u.bloqueado && u.telefono) await F.setDoc(ref, { nombre: u.nombre, telefono: u.telefono });
+    else await F.deleteDoc(ref);
+  };
   const cargarYo = async u => { const s = await F.getDoc(F.doc(db, 'usuarios', u.uid)); return s.exists() ? { uid: u.uid, ...s.data(), admin: u.uid === adminUid } : null; };
   return {
     init(cb) {
@@ -542,6 +557,8 @@ async function firebaseBackend(cfg, adminUid) {
         if (rol === 'monitor') b.update(F.doc(db, 'codigoMonitor', codigo), { usadoPor: user.uid, usado: F.serverTimestamp() });
         // El alumno se apunta en la lista de alumnos del club, de la que sus padres lo eligen.
         if (rol === 'alumno') b.set(F.doc(db, 'alumnos', clave), { nombre, uid: user.uid });
+        // El teléfono del monitor se publica para las familias en contactosMonitores.
+        if (rol === 'monitor') b.set(F.doc(db, 'contactosMonitores', user.uid), { nombre, telefono });
         try { await b.commit(); }
         catch (e) { await user.delete().catch(() => A.signOut(auth)); throw rol === 'monitor' ? { mensaje: 'Ese código de monitor no es válido o ya se ha usado. Pide uno nuevo.' } : e; }
         yo = { uid: user.uid, rol, nombre, ...doc, creado: undefined, telefono, chats: [], admin: user.uid === adminUid }; cbU(yo);
@@ -597,11 +614,25 @@ async function firebaseBackend(cfg, adminUid) {
     borrarMensaje: (ruta, id) => F.deleteDoc(F.doc(db, ...ruta, 'mensajes', id)),
     async borrarChat(id, codigo) { const b = F.writeBatch(db); b.delete(F.doc(db, 'chats', id)); if (codigo) b.delete(F.doc(db, 'codigos', codigo)); await b.commit(); },
     oirUsuarios: cb => F.onSnapshot(F.collection(db, 'usuarios'), s => cb(s.docs.map(d => { const x = datos(d); return { id: d.id, ...x, creado: ms(x.creado) }; })), () => cb([])),
-    cambiarUsuario: (id, c) => F.updateDoc(F.doc(db, 'usuarios', id), c),
+    async cambiarUsuario(id, c) {
+      await F.updateDoc(F.doc(db, 'usuarios', id), c);
+      await contactoAlDia(id).catch(() => {});
+    },
+    // Teléfonos de los monitores para las familias (solo los no bloqueados que lo han dado).
+    oirContactos: cb => F.onSnapshot(F.collection(db, 'contactosMonitores'), s => cb(s.docs.map(d => ({ id: d.id, ...d.data() }))), () => cb([])),
+    async guardarTelefono(t) {
+      const b = F.writeBatch(db);
+      b.update(F.doc(db, 'usuarios', yo.uid), { telefono: t });
+      if (yo.rol === 'monitor') b.set(F.doc(db, 'contactosMonitores', yo.uid), { nombre: yo.nombre, telefono: t });
+      yo.telefono = t; await alaCola(b.commit());
+    },
+    // Monitores que dieron el teléfono antes de existir la lista: se apuntan al entrar.
+    ponerContacto: () => yo.rol === 'monitor' && yo.telefono && !yo.bloqueado ? F.setDoc(F.doc(db, 'contactosMonitores', yo.uid), { nombre: yo.nombre, telefono: yo.telefono }).catch(() => {}) : Promise.resolve(),
     async borrarUsuario(id) {
       const s = await F.getDoc(F.doc(db, 'usuarios', id)), u = s.data() || {}, b = F.writeBatch(db);
       b.delete(F.doc(db, 'usuarios', id));
       if (u.rol === 'alumno') b.delete(F.doc(db, 'alumnos', u.clave || claveDeNombre(u.nombre)));
+      b.delete(F.doc(db, 'contactosMonitores', id));
       await b.commit();
     },
     oirCodigosMonitor: cb => F.onSnapshot(F.collection(db, 'codigoMonitor'), s => cb(s.docs.map(d => ({ id: d.id, ...datos(d) }))), () => cb([])),
@@ -704,7 +735,8 @@ function pintar() {
   main.scrollTop = 0;
   if (!S.yo) { $('#yo').innerHTML = ''; nav.hidden = true; $('#toast')?.remove(); document.title = 'Club Zarco'; return vLogin(); }
   $('#yo').innerHTML = `<div class="yo"><div><b>${esc(S.yo.nombre)}</b><span>${S.yo.admin ? 'Administrador' : ROLES[S.yo.rol].n}</span></div><button class="salir campana" id="campana" aria-label="Avisos">${I.campana}</button><button class="salir" id="salir">Salir</button></div>`;
-  $('#campana').onclick = verAvisos; renovarAvisos();
+  $('#campana').onclick = verAvisos; renovarAvisos(); B.ponerContacto();
+  const quien = $('#yo .yo > div'); if (quien && S.yo.rol !== 'alumno') { quien.classList.add('tocable'); quien.setAttribute('role', 'button'); quien.tabIndex = 0; quien.title = 'Tu teléfono de contacto'; quien.onclick = verTelefono; quien.onkeydown = e => { if (e.key === 'Enter') verTelefono(); }; }
   $('#salir').onclick = () => B.salir();
   if (S.yo.bloqueado && !S.yo.admin) { nav.hidden = true; main.innerHTML = `<div class="vacio">${I.admin}<h2>Cuenta bloqueada</h2><p>El administrador del club ha bloqueado esta cuenta. Si crees que es un error, habla con los monitores.</p></div>`; return; }
   const tabs = tabsDe(S.yo);
@@ -745,6 +777,7 @@ function vLogin() {
       <label for="l-ape">Apellidos</label><input id="l-ape" autocomplete="family-name" maxlength="60" required>`
       : `${alta ? `<label for="l-nombre">Nombre y apellidos</label><input id="l-nombre" autocomplete="name" required>` : ''}
       <label for="l-email">Correo electrónico</label><input id="l-email" type="email" autocomplete="email" required>`}
+      ${alta && r === 'monitor' ? `<label for="l-tel">Teléfono de contacto</label><input id="l-tel" type="tel" autocomplete="tel" inputmode="tel" maxlength="20" placeholder="600 000 000" required><p class="ayuda">Las familias podrán verlo en la app para llamarte o escribirte por WhatsApp.</p>` : ''}
       ${alta && r === 'padre' ? `<label for="l-tel">Teléfono</label><input id="l-tel" type="tel" autocomplete="tel" inputmode="tel" maxlength="20" placeholder="600 000 000" required><p class="ayuda">Para que los monitores puedan llamarte si hace falta. Solo lo ven ellos.</p>` : ''}
       <label for="l-pass">Contraseña</label><input id="l-pass" type="password" autocomplete="${alta ? 'new-password' : 'current-password'}" required minlength="6">
       ${alta && r === 'monitor' ? `<label for="l-cod">Código de monitor</label><input id="l-cod" autocomplete="off" required><p class="ayuda">Cada código sirve para una sola cuenta. <button type="button" class="enlace" id="l-pedir">¿No tienes código? Pídelo aquí</button></p>` : ''}
@@ -770,10 +803,10 @@ function vLogin() {
     if (!alu && !email) return err.textContent = 'Escribe tu correo.';
     if (!pass) return err.textContent = 'Escribe tu contraseña.';
     if (alta && r === 'monitor' && !v('l-cod')) return err.textContent = 'Escribe el código de monitor.';
-    if (alta && r === 'padre' && !telOk(v('l-tel'))) return err.textContent = 'Escribe un teléfono de contacto (al menos 9 cifras).';
+    if (alta && (r === 'padre' || r === 'monitor') && !telOk(v('l-tel'))) return err.textContent = 'Escribe un teléfono de contacto (al menos 9 cifras).';
     ok.disabled = true; err.textContent = '';
     try {
-      if (alta) await B.registrar({ rol: r, nombre, email, usuario, clave: alu ? claveNino(v('l-nom'), v('l-ape')) : '', pass, codigo: v('l-cod').toUpperCase(), telefono: r === 'padre' ? limpiaTel(v('l-tel')) : '' });
+      if (alta) await B.registrar({ rol: r, nombre, email, usuario, clave: alu ? claveNino(v('l-nom'), v('l-ape')) : '', pass, codigo: v('l-cod').toUpperCase(), telefono: r === 'padre' || r === 'monitor' ? limpiaTel(v('l-tel')) : '' });
       else await B.entrar(email, pass, r);
     } catch (x) {
       err.textContent = alu && x?.code === 'auth/email-already-in-use' ? 'Ya hay un alumno con ese nombre y apellidos. Si eres tú, pulsa Entrar; si no, añade tu segundo apellido.'
@@ -916,7 +949,7 @@ function pintaAsis() {
 }
 
 function vPlan() {
-  main.innerHTML = `${tarjetaAvisos()}<div id="plan"></div>`; montarTarjetaAvisos();
+  main.innerHTML = `${tarjetaTelefono()}${tarjetaAvisos()}<div id="plan"></div>`; montarTarjetaAvisos(); montarTarjetaTelefono();
   apuntarme();
   escuchar(B.oirPlan(p => { S.plan = p; if (!S.editando) pintaPlan(); }));
 }
@@ -1045,7 +1078,14 @@ function listaPrivados(items, vacio) {
 }
 
 function vMensajes() {
-  main.innerHTML = `<section class="seccion"><h1>Mensajes</h1><p>Mensajes privados de los monitores. Puedes contestarles en cada conversación.</p></section><div id="lst"></div>`;
+  main.innerHTML = `<section class="seccion"><h1>Mensajes</h1><p>Mensajes privados de los monitores. Puedes contestarles en cada conversación.</p></section><div id="lst"></div>
+    ${S.yo.rol === 'padre' ? '<section class="seccion"><h2>Teléfonos de los monitores</h2><p>Para llamarles o escribirles por WhatsApp cuando lo necesites.</p></section><ul class="contactos" id="ct"><li class="ayuda">Cargando…</li></ul>' : ''}`;
+  if (S.yo.rol === 'padre') escuchar(B.oirContactos(cs => {
+    const el = $('#ct'); if (!el) return;
+    el.innerHTML = cs.sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')).map(c => `<li><span class="av">${ini(c.nombre)}</span><div><b>${esc(c.nombre)}</b><a href="tel:${esc(c.telefono.replace(/\s/g, ''))}">${esc(c.telefono)}</a></div>
+      <a class="btn claro" href="tel:${esc(c.telefono.replace(/\s/g, ''))}" aria-label="Llamar a ${esc(c.nombre)}">Llamar</a><a class="btn claro" target="_blank" rel="noopener" href="https://wa.me/${telWa(c.telefono)}" aria-label="WhatsApp a ${esc(c.nombre)}">WhatsApp</a></li>`).join('')
+      || '<li class="ayuda">Aún no hay teléfonos de monitores.</li>';
+  }));
   escuchar(B.oirPrivados(items => {
     $('#lst').innerHTML = listaPrivados(items, 'Todavía no tienes mensajes. Cuando un monitor te escriba, aparecerá aquí.');
     $('#lst').querySelectorAll('[data-id]').forEach(b => b.onclick = () => abrirPrivado(items.find(x => x.id === b.dataset.id), true));
@@ -1138,6 +1178,35 @@ function vChat() {
   };
   if (matchMedia('(pointer:fine)').matches) $('#m-txt').focus();
 }
+// ---------- Teléfono de contacto ----------
+// Los monitores que se registraron antes de pedirlo lo añaden desde el plan. Cualquiera lo cambia tocando su nombre arriba.
+const tarjetaTelefono = () => S.yo.rol === 'monitor' && !S.yo.telefono ? `<div class="tarjeta-avisos" id="t-tel">${I.campana}<div><b>Añade tu teléfono de contacto</b><p>Las familias lo verán en la app para llamarte o escribirte por WhatsApp.</p>
+  <form id="tt-f" class="tt-f" novalidate><input id="tt-n" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="600 000 000" aria-label="Tu teléfono"><button class="btn">Guardar</button></form><p class="error" id="tt-e" role="alert"></p></div></div>` : '';
+function montarTarjetaTelefono() {
+  const f = $('#tt-f'); if (!f) return;
+  f.onsubmit = async e => {
+    e.preventDefault(); const t = limpiaTel($('#tt-n').value);
+    if (!telOk(t)) return $('#tt-e').textContent = 'Escribe un teléfono de al menos 9 cifras.';
+    try { await B.guardarTelefono(t); $('#t-tel')?.remove(); alertar('Teléfono guardado. Las familias ya pueden verlo.'); } catch (x) { $('#tt-e').textContent = msgErr(x); }
+  };
+}
+function verTelefono() {
+  if (S.yo.rol === 'alumno') return;
+  const d = document.createElement('div'); d.className = 'velo';
+  d.innerHTML = `<div class="dialogo" role="dialog" aria-modal="true" aria-label="Tu teléfono"><h2 style="font-size:24px;margin-bottom:8px">Tu teléfono de contacto</h2>
+    <p class="ayuda" style="margin-top:0">${S.yo.rol === 'monitor' ? 'Lo ven las familias para llamarte o escribirte por WhatsApp.' : 'Lo ven los monitores para llamarte si hace falta.'}</p>
+    <form id="vt-f" novalidate><input id="vt-n" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="600 000 000" value="${esc(S.yo.telefono || '')}" aria-label="Tu teléfono"><p class="error" id="vt-e" role="alert"></p>
+    <div class="botones"><button class="btn">Guardar</button><button type="button" class="btn claro" id="vt-x">Cancelar</button></div></form></div>`;
+  document.body.append(d);
+  d.querySelector('#vt-x').onclick = () => d.remove(); d.onclick = e => { if (e.target === d) d.remove(); };
+  d.querySelector('#vt-f').onsubmit = async e => {
+    e.preventDefault(); const t = limpiaTel(d.querySelector('#vt-n').value);
+    if (!telOk(t)) return d.querySelector('#vt-e').textContent = 'Escribe un teléfono de al menos 9 cifras.';
+    try { await B.guardarTelefono(t); d.remove(); $('#t-tel')?.remove(); alertar('Teléfono guardado.'); } catch (x) { d.querySelector('#vt-e').textContent = msgErr(x); }
+  };
+  d.querySelector('#vt-n').focus();
+}
+
 // ---------- Preceptuados (monitores) ----------
 // Cada monitor elige a sus preceptuados y marca, mes a mes del curso, si ya ha tenido la preceptuación con cada uno.
 // Debajo de cada nombre apunta notas de lo que hablan. Solo lo ven ese monitor y el administrador.
@@ -1449,7 +1518,7 @@ if ('serviceWorker' in navigator && isSecureContext) {
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (!recargada && navigator.serviceWorker.controller) { recargada = true; location.reload(); } });
 }
 // Comprueba si hay una versión publicada más nueva que la abierta (al abrir y al volver a la app) y, si la hay, recarga.
-const VERSION_APP = '2026-12-15-3';
+const VERSION_APP = '2026-12-15-4';
 async function mirarVersion() {
   try {
     const v = (await fetch('version.json', { cache: 'no-store' }).then(r => r.json())).v;

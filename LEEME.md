@@ -121,3 +121,11 @@ Los padres dan su teléfono al crear la cuenta. Los monitores lo ven en cada cha
 - `planes/viernes`: el plan actual.
 - `privados/{uidMonitor_uidPersona}/mensajes`: chats privados de un monitor con un padre o un alumno.
 - `chats/{id}/mensajes` y `chats/{id}/miembros`: chats de familias. `codigos/{código}` apunta a cada chat.
+
+## Teléfonos de los monitores
+
+- Al crear la cuenta de monitor, el **teléfono de contacto es obligatorio**.
+- Los padres ven en **Mensajes → Teléfonos de los monitores** la lista con botones para **Llamar** y **WhatsApp**.
+- Los monitores que ya tenían cuenta sin teléfono ven una tarjeta en el Plan para añadirlo.
+- Cualquiera (monitor o padre) puede cambiar su teléfono tocando su nombre arriba.
+- Se guarda en `contactosMonitores/{uid}` (solo nombre y teléfono). Lo leen padres y monitores; los alumnos no. Al bloquear o eliminar a un monitor, desaparece de la lista.

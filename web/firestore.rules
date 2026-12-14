@@ -37,6 +37,7 @@ service cloud.firestore {
         && (nuevo().rol == 'alumno' || esAdmin()
             || (nuevo().rol == 'padre' && nuevo().telefono is string && nuevo().telefono.size() >= 9 && (!('hijos' in nuevo()) || hijosValidos()))
             || (nuevo().rol == 'monitor' && nuevo().codigoMonitor is string
+                && nuevo().telefono is string && nuevo().telefono.size() >= 9
                 && get(/databases/$(database)/documents/codigoMonitor/$(nuevo().codigoMonitor)).data.get('usadoPor', null) == null
                 && getAfter(/databases/$(database)/documents/codigoMonitor/$(nuevo().codigoMonitor)).data.usadoPor == request.auth.uid));
       // El usuario solo cambia su lista de chats; el administrador puede cambiar rol, nombre y bloqueo.
@@ -86,6 +87,17 @@ service cloud.firestore {
       allow update: if esMonitor() && resource.data.monitor == request.auth.uid && nuevo().monitor == request.auth.uid
         && nuevo().keys().hasOnly(['monitor', 'monitorNombre', 'nombre']);
       allow delete: if esAdmin() || (esMonitor() && resource.data.monitor == request.auth.uid);
+    }
+
+    // Teléfonos de los monitores, para las familias. Cada monitor pone el suyo; el administrador lo quita al bloquear o borrar.
+    match /contactosMonitores/{uid} {
+      allow read: if dentro() && activo() && (esMonitor() || miRol() == 'padre');
+      allow create, update: if dentro() && nuevo().keys().hasOnly(['nombre', 'telefono'])
+        && nuevo().telefono is string && nuevo().telefono.size() >= 9 && nuevo().telefono.size() <= 20
+        && nuevo().nombre is string && nuevo().nombre.size() <= 80
+        && (esAdmin() || (request.auth.uid == uid && getAfter(/databases/$(database)/documents/usuarios/$(uid)).data.rol == 'monitor'
+            && getAfter(/databases/$(database)/documents/usuarios/$(uid)).data.get('bloqueado', false) == false));
+      allow delete: if esAdmin() || (dentro() && request.auth.uid == uid);
     }
 
     // Copia de cada plan por fecha, para las estadísticas.
