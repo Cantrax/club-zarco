@@ -129,3 +129,15 @@ Los padres dan su teléfono al crear la cuenta. Los monitores lo ven en cada cha
 - Los monitores que ya tenían cuenta sin teléfono ven una tarjeta en el Plan para añadirlo.
 - Cualquiera (monitor o padre) puede cambiar su teléfono tocando su nombre arriba.
 - Se guarda en `contactosMonitores/{uid}` (solo nombre y teléfono). Lo leen padres y monitores; los alumnos no. Al bloquear o eliminar a un monitor, desaparece de la lista.
+
+## Disponibilidad de monitores
+
+- En el Plan, los monitores ven «Monitores este viernes» y marcan **Puedo / No puedo**.
+- Se ve cuántos pueden, cuántos no y quién falta por responder. Si hay menos de dos confirmados, sale un aviso.
+- Solo lo ven los monitores (padres y alumnos no). Se guarda en `disponibilidad/{fecha}/monitores/{uid}`.
+
+## Pasar un preceptuado a otro monitor
+
+- Solo el administrador: en Preceptuados, debajo del nombre del alumno, «Pasar a otro monitor».
+- Se elige el nuevo monitor y si se le pasan también las notas y los meses marcados (si no, empieza de cero y las notas se borran).
+- El monitor anterior deja de verlo y el alumno queda asignado al nuevo.

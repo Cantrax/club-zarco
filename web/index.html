@@ -203,6 +203,12 @@ nav button{font-size:12px}
 .antigua{color:#c62828}
 .pend{color:#b26a00}
 .tocable{cursor:pointer}
+.dispo-yo{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.cuentas-dispo{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px;text-align:center}
+.cuentas-dispo div{background:var(--bg);border-radius:12px;padding:8px 4px}.cuentas-dispo b{display:block;font-size:22px}.cuentas-dispo span{font-size:12px;color:var(--mut)}
+.dispo p{margin:6px 0;font-size:14px}.dispo .ok{color:#1f9d55}.dispo .mal{color:#c62828}.aviso-dispo{color:#b26a00;font-weight:600}
+.pc-pasa{display:block;font-size:12px;margin-top:2px}
+.tp-chk{display:flex;gap:8px;align-items:center;margin-top:12px;font-weight:500}.tp-chk input{width:20px;height:20px;flex:none}
 .tt-f{display:flex;gap:8px;margin-top:4px}.tt-f input{flex:1;min-width:0}
 .contactos{list-style:none;margin:0;padding:0 20px 24px}
 .contactos li{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
@@ -410,6 +416,7 @@ function demoBackend() {
     asis: { [proxViernes()]: { 'lucia.martin': { nombre: 'Lucía Martín', va: true, por: 'alumno-demo', porNombre: 'Lucía Martín', porRol: 'alumno', actualizado: ahora - 60 * min },
       'hugo.sanz': { nombre: 'Hugo Sanz', va: false, por: 'p2', porNombre: 'Ana Ruiz', porRol: 'padre', actualizado: ahora - 90 * min } } },
     historial: {},
+    dispo: {},
     precep: { 'monitor-demo': { lista: [{ clave: 'lucia.martin', nombre: 'Lucía Martín' }, { clave: 'daniel.ortega', nombre: 'Daniel Ortega Ruiz' }],
       ninos: { 'lucia.martin': { nombre: 'Lucía Martín', meses: { [ymd(new Date()).slice(0, 7)]: true }, notas: [{ id: 'n1', texto: 'Va bien en clase; le preocupa el examen de mates.', fecha: ahora - 3 * 864e5 }] } } },
       m2: { lista: [{ clave: 'hugo.sanz', nombre: 'Hugo Sanz' }], ninos: {} } },
@@ -469,6 +476,16 @@ function demoBackend() {
     async marcarMes(clave, nombre, mes, v) { const p = (db.precep[yo.uid] ||= { lista: [], ninos: {} }), n = (p.ninos[clave] ||= { nombre, meses: {}, notas: [] }); (n.meses ||= {})[mes] = v; emit(); },
     async nuevaNota(clave, nombre, texto) { const p = (db.precep[yo.uid] ||= { lista: [], ninos: {} }), n = (p.ninos[clave] ||= { nombre, meses: {}, notas: [] }); (n.notas ||= []).push({ id: 'n' + Date.now(), texto, fecha: Date.now() }); emit(); },
     async borrarNota(clave, nota) { const n = db.precep[yo.uid]?.ninos[clave]; if (n) n.notas = n.notas.filter(x => x.id !== nota.id); emit(); },
+    async traspasarPrecep({ clave, nombre, de, a, aNombre, conNotas }) {
+      const src = (db.precep[de] ||= { lista: [], ninos: {} }), dst = (db.precep[a] ||= { lista: [], ninos: {} }), f = src.ninos[clave];
+      src.lista = src.lista.filter(x => x.clave !== clave); delete src.ninos[clave];
+      if (!dst.lista.some(x => x.clave === clave)) dst.lista.push({ clave, nombre });
+      if (conNotas && f) { const g = dst.ninos[clave] || { nombre, meses: {}, notas: [] }; dst.ninos[clave] = { nombre, meses: { ...g.meses, ...f.meses }, notas: [...(g.notas || []), ...(f.notas || [])].slice(-300) }; }
+      emit();
+    },
+    oirMonitores: cb => oir(() => cb(Object.entries(db.usuarios).filter(([, u]) => u.rol === 'monitor' && !u.bloqueado).map(([id, u]) => ({ id, nombre: u.nombre })))),
+    oirDisponibilidad: (fecha, cb) => oir(() => cb(JSON.parse(JSON.stringify(db.dispo[fecha] || {})))),
+    async marcarDisponible(fecha, puede) { (db.dispo[fecha] ||= {})[yo.uid] = { nombre: yo.nombre, puede, cuando: Date.now() }; emit(); },
     async estadisticas() { return { planes: Object.values(db.historial).sort((a, b) => a.fecha.localeCompare(b.fecha)), resp: JSON.parse(JSON.stringify(db.asis)) }; },
     oirMensajes: (ruta, cb) => oir(() => { const o = db[ruta[0]][ruta[1]]; if (o) conId(o.msgs); cb(o ? o.msgs.slice() : []); }),
     async borrarMensaje(ruta, id) { const o = db[ruta[0]][ruta[1]]; o.msgs = o.msgs.filter(m => m.id !== id); emit(); },
@@ -597,6 +614,28 @@ async function firebaseBackend(cfg, adminUid) {
     nuevaNota: (clave, nombre, texto) => alaCola(F.setDoc(F.doc(db, 'preceptuacion', yo.uid, 'ninos', clave),
       { nombre, notas: F.arrayUnion({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), texto, fecha: Date.now() }) }, { merge: true })),
     borrarNota: (clave, nota) => alaCola(F.updateDoc(F.doc(db, 'preceptuacion', yo.uid, 'ninos', clave), { notas: F.arrayRemove(nota) })),
+    // Solo el administrador: pasa un alumno (y, si se quiere, sus meses y notas) de un monitor a otro, todo de una vez.
+    async traspasarPrecep({ clave, nombre, de, a, aNombre, conNotas }) {
+      const [sl, dl, sn, dn] = await Promise.all([F.getDoc(F.doc(db, 'preceptuacion', de)), F.getDoc(F.doc(db, 'preceptuacion', a)),
+        F.getDoc(F.doc(db, 'preceptuacion', de, 'ninos', clave)), F.getDoc(F.doc(db, 'preceptuacion', a, 'ninos', clave))]);
+      const b = F.writeBatch(db);
+      b.set(F.doc(db, 'preceptuacion', de), { lista: (sl.data()?.lista || []).filter(x => x.clave !== clave), actualizado: F.serverTimestamp() });
+      const lista = dl.data()?.lista || [];
+      b.set(F.doc(db, 'preceptuacion', a), { lista: lista.some(x => x.clave === clave) ? lista : [...lista, { clave, nombre }], actualizado: F.serverTimestamp() });
+      if (conNotas && sn.exists()) {
+        const f = sn.data(), g = dn.data() || {};
+        b.set(F.doc(db, 'preceptuacion', a, 'ninos', clave), { nombre, meses: { ...(g.meses || {}), ...(f.meses || {}) }, notas: [...(g.notas || []), ...(f.notas || [])].slice(-300) });
+      }
+      if (sn.exists()) b.delete(F.doc(db, 'preceptuacion', de, 'ninos', clave));
+      b.set(F.doc(db, 'asignacionPrecep', clave), { monitor: a, monitorNombre: aNombre, nombre });
+      await b.commit();
+    },
+    oirMonitores: cb => F.onSnapshot(F.query(F.collection(db, 'usuarios'), F.where('rol', '==', 'monitor')),
+      s => cb(s.docs.map(d => ({ id: d.id, ...d.data() })).filter(u => !u.bloqueado).map(u => ({ id: u.id, nombre: u.nombre }))), () => cb([])),
+    // Disponibilidad de los monitores para cada plan: disponibilidad/{fecha}/monitores/{uid}.
+    oirDisponibilidad: (fecha, cb) => F.onSnapshot(F.collection(db, 'disponibilidad', fecha, 'monitores'), { includeMetadataChanges: true },
+      s => cb(Object.fromEntries(s.docs.map(d => [d.id, { ...d.data(), pendiente: d.metadata.hasPendingWrites }]))), () => cb({})),
+    marcarDisponible: (fecha, puede) => alaCola(F.setDoc(F.doc(db, 'disponibilidad', fecha, 'monitores', yo.uid), { nombre: yo.nombre, puede, cuando: F.serverTimestamp() })),
     async estadisticas() {
       const planes = (await F.getDocs(F.collection(db, 'planesHistorial'))).docs.map(d => ({ ...datos(d), fecha: d.id }));
       // El plan actual entra en el historial aunque se creara antes de existir las estadísticas.
@@ -849,6 +888,34 @@ function vSolicitar() {
 
 // Asistencia al plan: se escucha aparte del plan para no perderla cuando el plan se vuelve a pintar.
 const AS = { fecha: null, listo: false, off: null, resp: {}, ninos: null, offN: null, offA: null, alumnos: null, nuevas: 0, filtro: '', sincro: false };
+// ---------- Disponibilidad de monitores (solo la ven los monitores) ----------
+const DP = { fecha: null, off: null, offM: null, resp: {}, mons: null };
+function cortarDispo() { DP.off?.(); DP.offM?.(); Object.assign(DP, { fecha: null, off: null, offM: null, resp: {}, mons: null }); }
+function disponibilidad(fecha) {
+  if (DP.off && DP.fecha === fecha) return pintaDispo();
+  cortarDispo(); DP.fecha = fecha;
+  DP.off = B.oirDisponibilidad(fecha, r => { DP.resp = r; pintaDispo(); });
+  DP.offM = B.oirMonitores(ms => { DP.mons = ms; pintaDispo(); });
+  escuchar(cortarDispo);
+}
+function pintaDispo() {
+  const el = $('#dispo'); if (!el) return;
+  const r = DP.resp, yo = r[S.yo.uid];
+  const mons = [...(DP.mons || [])]; Object.entries(r).forEach(([id, x]) => { if (!mons.some(m => m.id === id)) mons.push({ id, nombre: x.nombre }); });
+  mons.sort((a, b) => String(a.nombre).localeCompare(String(b.nombre), 'es'));
+  const si = mons.filter(m => r[m.id]?.puede === true), no = mons.filter(m => r[m.id]?.puede === false), sin = mons.filter(m => !r[m.id]);
+  const nombres = xs => xs.map(m => esc(m.nombre) + (m.id === S.yo.uid ? ' (tú)' : '')).join(', ');
+  el.innerHTML = `<h2>Monitores este viernes</h2>
+    <div class="dispo-yo"><span>¿Puedes venir tú?${yo?.pendiente ? ' ⏳' : ''}</span><div class="va" role="group" aria-label="¿Puedes venir al plan?">
+      <button data-puede="1" aria-pressed="${yo?.puede === true}" class="${yo?.puede === true ? 'si' : ''}">Puedo</button>
+      <button data-puede="0" aria-pressed="${yo?.puede === false}" class="${yo?.puede === false ? 'no' : ''}">No puedo</button></div></div>
+    <div class="cuentas-dispo"><div><b>${si.length}</b><span>Pueden</span></div><div><b>${no.length}</b><span>No pueden</span></div><div><b>${DP.mons ? sin.length : '…'}</b><span>Sin responder</span></div></div>
+    ${si.length ? `<p><b class="ok">Pueden:</b> ${nombres(si)}</p>` : ''}
+    ${no.length ? `<p><b class="mal">No pueden:</b> ${nombres(no)}</p>` : ''}
+    ${sin.length && DP.mons ? `<p><b>Sin responder:</b> ${nombres(sin)}</p>` : ''}
+    ${DP.mons && si.length < 2 ? `<p class="aviso-dispo">⚠️ ${si.length ? 'Solo puede ir un monitor' : 'Todavía no hay ningún monitor confirmado'}.</p>` : ''}`;
+  el.querySelectorAll('[data-puede]').forEach(b => b.onclick = () => B.marcarDisponible(DP.fecha, b.dataset.puede === '1').catch(x => alertar(msgErr(x))));
+}
 function cortarAsistencia() { AS.off?.(); AS.offN?.(); AS.offA?.(); Object.assign(AS, { listo: false, off: null, offN: null, offA: null, resp: {}, ninos: null }); }
 function asistencia(fecha) {
   if (AS.listo && AS.fecha === fecha) return pintaAsis();
@@ -971,6 +1038,7 @@ function pintaPlan() {
         ${p.lugar ? `<p class="lugar">${I.lugar}${esc(p.lugar)}</p>` : ''}
       </section>
       <div class="horas"><div><span>Quedamos</span><b>${esc(p.quedada || '--:--')}</b></div><i></i><div><span>Recogida</span><b>${esc(p.recogida || '--:--')}</b></div></div>
+      ${mon ? '<section class="bloque dispo" id="dispo"></section>' : ''}
       <section class="bloque asis" id="asis"></section>
       ${p.descripcion ? `<section class="bloque"><h2>Qué vamos a hacer</h2><p>${esc(p.descripcion)}</p></section>` : ''}
       ${llevar.length ? `<section class="bloque"><h2>Qué llevar</h2><ul class="llevar">${llevar.map(x => `<li>${esc(x)}</li>`).join('')}</ul></section>` : ''}
@@ -978,6 +1046,7 @@ function pintaPlan() {
       <div class="acciones">${mon ? '<button class="btn ancho" id="editar">Editar el plan</button>' : ''}</div>`;
   }
   if (p) asistencia(p.fecha); else if (S.yo.rol === 'padre') asistencia(null);
+  if (p && mon) disponibilidad(p.fecha);
   const ed = $('#editar'); if (ed) ed.onclick = () => { S.editando = true; pintaEditor(); };
 }
 function pintaEditor() {
@@ -1238,7 +1307,7 @@ function vPrecep() {
         const f = datos.ninos[a.clave] || {}, notas = [...(f.notas || [])].sort((x, y) => y.fecha - x.fecha), ab = P.abiertas[a.clave];
         const total = meses.filter(m => f.meses?.[m.clave]).length;
         return `<tr><th scope="row"><b>${esc(a.nombre)}</b><small>${total} de ${meses.length}${f.pendiente ? ' · ⏳' : ''}</small>
-            <button class="enlace pc-notas-btn" data-ab="${esc(a.clave)}" aria-expanded="${!!ab}">${ab ? 'Ocultar notas' : `Notas${notas.length ? ` (${notas.length})` : ''}`}</button></th>
+            <button class="enlace pc-notas-btn" data-ab="${esc(a.clave)}" aria-expanded="${!!ab}">${ab ? 'Ocultar notas' : `Notas${notas.length ? ` (${notas.length})` : ''}`}</button>${S.yo.admin ? `<button class="enlace pc-pasa" data-pasa="${esc(a.clave)}" data-n="${esc(a.nombre)}">Pasar a otro monitor</button>` : ''}</th>
           ${meses.map(m => `<td class="${m.clave === hoyMes ? 'hoy' : ''}"><input type="checkbox" aria-label="${esc(a.nombre)}, ${m.n}" data-k="${esc(a.clave)}" data-n="${esc(a.nombre)}" data-mes="${m.clave}" ${f.meses?.[m.clave] ? 'checked' : ''} ${mio ? '' : 'disabled'}></td>`).join('')}</tr>
           ${ab ? `<tr class="pc-notas"><td colspan="${meses.length + 1}"><div class="pc-notas-in">
             ${mio ? `<form data-nota="${esc(a.clave)}" data-n="${esc(a.nombre)}"><textarea maxlength="1000" rows="2" placeholder="¿De qué habéis hablado?" aria-label="Nueva nota sobre ${esc(a.nombre)}"></textarea><button class="btn">Guardar nota</button></form>` : ''}
@@ -1254,11 +1323,34 @@ function vPrecep() {
       t.value = '';
       try { await B.nuevaNota(f.dataset.nota, f.dataset.n, txt); } catch (x) { t.value = txt; alertar(msgErr(x)); }
     });
+    el.querySelectorAll('[data-pasa]').forEach(b => b.onclick = () => pasar(b.dataset.pasa, b.dataset.n));
     el.querySelectorAll('[data-borra-nota]').forEach(b => b.onclick = () => {
       const nota = (datos.ninos[b.dataset.borraNota]?.notas || []).find(x => x.id === b.dataset.id); if (!nota) return;
       confirmar('¿Borrar esta nota? No se puede recuperar.', 'Borrar', () => B.borrarNota(b.dataset.borraNota, nota));
     });
   }
+  // Solo el administrador: pasar un alumno a otro monitor, con sus meses y notas si se quiere
+  function pasar(clave, nombre) {
+    const otros = (monitores || []).filter(m => m.id !== P.de);
+    if (!otros.length) return alertar('No hay otro monitor al que pasarlo.');
+    const d = document.createElement('div'); d.className = 'velo';
+    d.innerHTML = `<div class="dialogo" role="dialog" aria-modal="true" aria-label="Pasar a otro monitor"><h2 style="font-size:24px;margin-bottom:8px">Pasar a ${esc(nombre)}</h2>
+      <label for="tp-a">Nuevo monitor de preceptuación</label><select id="tp-a">${otros.map(m => `<option value="${esc(m.id)}">${esc(m.nombre)}${m.id === S.yo.uid ? ' (tú)' : ''}</option>`).join('')}</select>
+      <label class="tp-chk"><input type="checkbox" id="tp-notas" checked> Pasar también sus notas y los meses marcados</label>
+      <p class="ayuda">Si no lo marcas, el nuevo monitor empieza de cero y las notas se borran. El monitor anterior deja de verlo.</p>
+      <p class="error" id="tp-err" role="alert"></p>
+      <div class="botones"><button class="btn" id="tp-ok">Pasar</button><button class="btn claro" id="tp-no">Cancelar</button></div></div>`;
+    document.body.append(d);
+    d.querySelector('#tp-no').onclick = () => d.remove(); d.onclick = e => { if (e.target === d) d.remove(); };
+    d.querySelector('#tp-ok').onclick = async () => {
+      const a = d.querySelector('#tp-a').value, aNombre = otros.find(m => m.id === a)?.nombre || '', ok = d.querySelector('#tp-ok');
+      ok.disabled = true;
+      try { await B.traspasarPrecep({ clave, nombre, de: P.de, a, aNombre, conNotas: d.querySelector('#tp-notas').checked }); d.remove(); alertar(`${nombre} es ahora preceptuado de ${aNombre}.`); }
+      catch (x) { d.querySelector('#tp-err').textContent = msgErr(x); ok.disabled = false; }
+    };
+    d.querySelector('#tp-a').focus();
+  }
+  let monitores = null;
   // Ventana para elegir preceptuados de entre todos los niños del club
   function elegir() {
     const d = document.createElement('div'); d.className = 'velo';
@@ -1306,6 +1398,7 @@ function vPrecep() {
   if (S.yo.admin) escuchar(B.oirUsuarios(us => {
     const s = $('#pc-de'); if (!s) return;
     const mons = us.filter(u => u.rol === 'monitor').sort((a, b) => String(a.nombre).localeCompare(String(b.nombre), 'es'));
+    monitores = mons.filter(u => !u.bloqueado).map(u => ({ id: u.id, nombre: u.nombre }));
     s.innerHTML = mons.map(u => `<option value="${esc(u.id)}" ${u.id === P.de ? 'selected' : ''}>${esc(u.nombre)}${u.id === S.yo.uid ? ' (tú)' : ''}</option>`).join('');
     s.onchange = () => { P.de = s.value; P.abiertas = {}; limpiar(); vPrecep(); };
   }));
@@ -1518,7 +1611,7 @@ if ('serviceWorker' in navigator && isSecureContext) {
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (!recargada && navigator.serviceWorker.controller) { recargada = true; location.reload(); } });
 }
 // Comprueba si hay una versión publicada más nueva que la abierta (al abrir y al volver a la app) y, si la hay, recarga.
-const VERSION_APP = '2026-12-15-4';
+const VERSION_APP = '2026-12-15-5';
 async function mirarVersion() {
   try {
     const v = (await fetch('version.json', { cache: 'no-store' }).then(r => r.json())).v;
