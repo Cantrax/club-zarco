@@ -165,3 +165,9 @@ Los padres dan su teléfono al crear la cuenta. Los monitores lo ven en cada cha
 - **Animaciones:** al cambiar de pestaña las tarjetas entran deslizando una tras otra; el botón Va / No va (y Puedo / No puedo) rebota al pulsarlo; los mensajes nuevos entran deslizando; las ventanas suben suavemente. Si el móvil tiene activado «reducir movimiento», no hay animaciones.
 - **Burbujas de chat:** cada persona tiene un avatar y un color fijo (sale de su id, `colorDe`). Los mensajes seguidos de la misma persona van agrupados y el último lleva colita.
 - **Ilustraciones:** las pantallas vacías (plan, mensajes, grupos, solicitudes, preceptuados, estadísticas, chat sin mensajes) tienen un dibujo que flota (`ILUS` en index.html).
+
+## Cabecera del plan que se pliega
+
+- La cabecera del Plan tiene un degradado azul y mide 210 de alto.
+- Al bajar se va plegando en proporción a lo que se baja: desaparecen el chip, la fecha y el lugar, la cabecera blanca de arriba (logo y nombre) se recoge, y queda fija una barra azul de 84 con el nombre del plan a la izquierda.
+- Al volver arriba todo vuelve a su sitio. Medidas en `HERO` y la lógica en `plegarHero()` (index.html).
