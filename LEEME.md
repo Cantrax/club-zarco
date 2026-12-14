@@ -141,3 +141,15 @@ Los padres dan su teléfono al crear la cuenta. Los monitores lo ven en cada cha
 - Solo el administrador: en Preceptuados, debajo del nombre del alumno, «Pasar a otro monitor».
 - Se elige el nuevo monitor y si se le pasan también las notas y los meses marcados (si no, empieza de cero y las notas se borran).
 - El monitor anterior deja de verlo y el alumno queda asignado al nuevo.
+
+## Responder a un mensaje
+
+- En cualquier chat (grupos y privados), cada mensaje tiene «Responder». Sale una barra encima de la caja de escribir con el mensaje citado (× para quitarla).
+- El mensaje enviado muestra la cita; al tocarla, salta al mensaje original y lo resalta.
+- Se guarda en el campo `resp` del mensaje (id, autor, nombre y hasta 120 caracteres del texto).
+
+## Alumnos que se alejan
+
+- En Preceptuados, si un alumno lleva **3 planes pasados seguidos sin ir** (marcado «No va» o sin responder), sale una tarjeta naranja arriba y un aviso rojo bajo su nombre.
+- Los **sábados por la mañana** (10–14 h), el servidor de avisos manda una notificación a cada monitor con sus preceptuados que se están alejando (una vez por semana).
+- El número de planes está en `RACHA_ALEJA` (index.html) y en `servidor/avisos.mjs` (el 3 del filtro).

@@ -96,6 +96,24 @@ if (plan && plan.fecha === mañana && hora >= 18 && hora < 22 && estado.recordat
   nuevoEstado.recordatorio = hoy;
 }
 
+// 6. El sábado por la mañana: a cada monitor, sus preceptuados que llevan 3 planes seguidos o más sin ir (una vez por semana)
+const diaSemana = new Intl.DateTimeFormat('en-US', { timeZone: 'Europe/Madrid', weekday: 'short' }).format(new Date());
+if (diaSemana === 'Sat' && hora >= 10 && hora < 14 && estado.alejan !== hoy) {
+  const planes = (await db.collection('planesHistorial').get()).docs.map(d => d.id).filter(f => f < hoy).sort().slice(-8);
+  const resp = {};
+  await Promise.all(planes.map(async f => { resp[f] = Object.fromEntries((await db.collection(`asistencia/${f}/respuestas`).get()).docs.map(d => [d.id, d.data()])); }));
+  const racha = k => { let n = 0; for (let i = planes.length - 1; i >= 0 && resp[planes[i]]?.[k]?.va !== true; i--) n++; return n; };
+  for (const d of (await db.collection('preceptuacion').get()).docs) {
+    if (!activo(d.id)) continue;
+    const lejos = (d.data().lista || []).map(a => ({ n: (a.nombre || '').split(' ')[0], r: racha(a.clave) })).filter(x => x.r >= 3);
+    if (!lejos.length) continue;
+    const txt = lejos.map(x => `${x.n} (${x.r})`).join(', ');
+    avisos.push({ uid: d.id, titulo: lejos.length === 1 ? '👀 Un preceptuado se está alejando' : `👀 ${lejos.length} preceptuados se están alejando`,
+      cuerpo: corto(`Planes seguidos sin venir: ${txt}. Mira Preceptuados en la app.`), tag: 'alejan' });
+  }
+  nuevoEstado.alejan = hoy;
+}
+
 // Mandar: solo a quien tiene algún dispositivo con los avisos activados
 const dispositivos = {};
 for (const d of (await db.collection('push').get()).docs) {

@@ -203,6 +203,15 @@ nav button{font-size:12px}
 .antigua{color:#c62828}
 .pend{color:#b26a00}
 .tocable{cursor:pointer}
+.cita{display:block;width:100%;text-align:left;border:0;border-left:3px solid var(--blue);background:rgba(127,127,127,.14);color:inherit;border-radius:8px;padding:4px 8px;margin:2px 0 4px;font:inherit;cursor:pointer}
+.m.mio .cita{border-left-color:#fff}
+.cita b{display:block;font-size:12px}.cita span{display:block;font-size:13px;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.resp-barra{display:flex;align-items:center;gap:8px;padding:8px 12px;border-top:1px solid var(--line);background:var(--card)}
+.resp-barra div{flex:1;min-width:0;border-left:3px solid var(--blue);padding-left:8px}.resp-barra b{display:block;font-size:13px;color:var(--blue)}
+.resp-barra span{display:block;font-size:13px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.m.brilla{animation:brilla 1.4s}@keyframes brilla{0%,40%{box-shadow:0 0 0 4px #f5b301}100%{box-shadow:0 0 0 0 transparent}}
+.pc-tabla .aleja{color:#c62828;font-weight:600}
+.tarjeta-aleja{margin:0 20px 14px;padding:12px 14px;border-radius:14px;background:#fff4e5;color:#7a4a00;border:1px solid #f5c37a}.tarjeta-aleja p{margin:4px 0 0;font-size:14px}
 .dispo-yo{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px}
 .cuentas-dispo{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px;text-align:center}
 .cuentas-dispo div{background:var(--bg);border-radius:12px;padding:8px 4px}.cuentas-dispo b{display:block;font-size:22px}.cuentas-dispo span{font-size:12px;color:var(--mut)}
@@ -430,6 +439,7 @@ function demoBackend() {
       db.historial[f] = { fecha: f, titulo: t, lugar: 'Local del club' };
       db.asis[f] = {};
       ks.forEach(([k, n], j) => { const x = (i * 3 + j * 5) % 7; if (x < 5) db.asis[f][k] = { nombre: n, va: !(j === 4 || x === 3), por: 'p2', porNombre: 'Ana Ruiz', porRol: 'padre', actualizado: ahora }; });
+      if (i < 3) delete db.asis[f]['daniel.ortega'];   // para ver el aviso de «se está alejando» en Preceptuados
     });
     db.historial[proxViernes()] = { fecha: proxViernes(), titulo: db.plan.titulo, lugar: db.plan.lugar }; }
   let nid = 0; const conId = arr => arr.forEach(m => m.id ||= 'm' + (++nid));
@@ -499,8 +509,8 @@ function demoBackend() {
     oirCodigosMonitor: cb => oir(() => cb(Object.entries(db.codigosMonitor).map(([id, c]) => ({ id, ...c })))),
     async crearCodigoMonitor(c, para = '') { db.codigosMonitor[c] ||= { para }; emit(); },
     async borrarCodigoMonitor(c) { delete db.codigosMonitor[c]; emit(); },
-    async enviar(ruta, texto, nuevo) {
-      const m = { autor: yo.uid, nombre: yo.nombre, rol: yo.rol, texto, creado: Date.now() };
+    async enviar(ruta, texto, nuevo, resp) {
+      const m = { autor: yo.uid, nombre: yo.nombre, rol: yo.rol, texto, creado: Date.now(), ...(resp ? { resp } : {}) };
       if (nuevo && !db[ruta[0]][ruta[1]]) db[ruta[0]][ruta[1]] = { ...nuevo, msgs: [] };
       db[ruta[0]][ruta[1]].msgs.push(m);
       emit();
@@ -692,9 +702,10 @@ async function firebaseBackend(cfg, adminUid) {
     oirMiembros: (id, cb) => F.onSnapshot(F.collection(db, 'chats', id, 'miembros'), s => cb(s.docs.map(d => ({ id: d.id, ...datos(d) }))), () => cb([])),
     borrarCodigoMonitor: c => F.deleteDoc(F.doc(db, 'codigoMonitor', c)),
     // nuevo: datos del chat privado cuando es el primer mensaje (el chat se crea junto con él).
-    async enviar(ruta, texto, nuevo) {
+    // resp: el mensaje al que se contesta (id, nombre y un trozo del texto), para mostrarlo citado.
+    async enviar(ruta, texto, nuevo, resp) {
       const b = F.writeBatch(db);
-      b.set(F.doc(F.collection(db, ...ruta, 'mensajes')), { autor: yo.uid, nombre: yo.nombre, rol: yo.rol, texto, creado: F.serverTimestamp() });
+      b.set(F.doc(F.collection(db, ...ruta, 'mensajes')), { autor: yo.uid, nombre: yo.nombre, rol: yo.rol, texto, creado: F.serverTimestamp(), ...(resp ? { resp } : {}) });
       const cab = { ultimo: texto.slice(0, 90), actualizado: F.serverTimestamp() };
       if (nuevo) b.set(F.doc(db, ...ruta), { ...nuevo, ...cab, creado: F.serverTimestamp() });
       else b.set(F.doc(db, ...ruta), cab, { merge: true });
@@ -1204,13 +1215,26 @@ function vChat() {
   main.innerHTML = `<div class="chat">
     <div class="chat-cab">${c.fijo ? '' : `<button class="volver" id="volver" aria-label="Volver">${I.atras}</button>`}<span class="av">${ini(c.titulo)}</span><div style="flex:1"><b>${esc(c.titulo)}</b><span>${esc(c.sub || '')}</span></div>${S.yo.rol === 'monitor' && c.ruta[0] === 'chats' ? `<button class="volver" id="ver-fam" aria-label="Familias y teléfonos" title="Familias y teléfonos">${I.grupo}</button>` : ''}${S.yo.admin && c.ruta[0] === 'chats' ? `<button class="volver" id="borrar-chat" aria-label="Borrar este chat" title="Borrar este chat">${I.borrar}</button>` : ''}</div>
     <div class="msgs" id="msgs"></div>
+    <div class="resp-barra" id="resp-b" hidden></div>
     <form class="escribir" id="f-msg"><input id="m-txt" maxlength="1000" autocomplete="off" placeholder="Escribe un mensaje" aria-label="Mensaje"><button class="btn" aria-label="Enviar">${I.enviar}</button></form>
   </div>`;
   main.style.overflow = 'hidden';
   escuchar(() => { main.style.overflow = ''; });
   const v = $('#volver'); if (v) v.onclick = () => { S.chat = null; pintar(); };
   const box = $('#msgs');
-  box.onclick = async e => { const b = e.target.closest('[data-borra]'); if (!b) return;
+  let ms = [], resp = null;
+  const pintaResp = () => {
+    const rb = $('#resp-b'); if (!rb) return;
+    rb.hidden = !resp;
+    rb.innerHTML = resp ? `<div><b>Respondiendo a ${esc(resp.autor === S.yo.uid ? 'ti mismo' : resp.nombre)}</b><span>${esc(resp.texto)}</span></div><button type="button" class="volver" id="resp-x" aria-label="No responder">×</button>` : '';
+    const x = $('#resp-x'); if (x) x.onclick = () => { resp = null; pintaResp(); };
+  };
+  box.onclick = async e => {
+    const r = e.target.closest('[data-resp]');
+    if (r) { const m = ms.find(x => x.id === r.dataset.resp); if (!m) return; resp = { id: m.id, autor: m.autor, nombre: m.nombre, texto: m.texto.replace(/\s+/g, ' ').slice(0, 120) }; pintaResp(); $('#m-txt').focus(); return; }
+    const ir = e.target.closest('[data-ir]');
+    if (ir) { const o = box.querySelector(`[data-mid="${CSS.escape(ir.dataset.ir)}"]`); if (!o) return alertar('Ese mensaje ya no está en el chat.'); o.scrollIntoView({ behavior: 'smooth', block: 'center' }); o.classList.remove('brilla'); void o.offsetWidth; o.classList.add('brilla'); return; }
+    const b = e.target.closest('[data-borra]'); if (!b) return;
     if (b.dataset.ok !== '1') { b.dataset.ok = '1'; b.textContent = '¿Seguro?'; return; }
     try { await B.borrarMensaje(c.ruta, b.dataset.borra); } catch (x) { alertar(msgErr(x)); } };
   const vf = $('#ver-fam');
@@ -1227,14 +1251,15 @@ function vChat() {
     escuchar(() => d.isConnected && cerrar());
   };
   const bc = $('#borrar-chat'); if (bc) bc.onclick = () => confirmar(`Se borrará el chat «${c.titulo}» con todos sus mensajes y su código dejará de funcionar.`, 'Borrar chat', async () => { await B.borrarChat(c.ruta[1], c.codigo); S.chat = null; pintar(); });
-  escuchar(B.oirMensajes(c.ruta, ms => {
+  escuchar(B.oirMensajes(c.ruta, xs => {
+    ms = xs;
     const abajo = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
     let dia = '', prev = '';
     box.innerHTML = ms.length ? ms.map(m => {
       const d = diaTxt(m.creado), mio = m.autor === S.yo.uid, seguido = prev === m.autor && dia === d;
       const sep = d !== dia ? `<span class="dia">${esc(d)}</span>` : '';
       dia = d; prev = m.autor;
-      return sep + `<div class="m ${mio ? 'mio' : ''} ${seguido ? 'seguido' : ''}">${!mio && !seguido ? `<span class="de">${esc(m.nombre)} <i>· ${esc(ROLES[m.rol]?.n || '')}</i></span>` : ''}<p>${esc(m.texto)}</p><time>${S.yo.admin && m.id ? `<button class="x" data-borra="${esc(m.id)}" aria-label="Borrar mensaje">Borrar</button>` : ''}${m.pendiente ? '<span title="Se enviará al tener cobertura">⏳ </span>' : ''}${hora(m.creado)}</time></div>`;
+      return sep + `<div class="m ${mio ? 'mio' : ''} ${seguido ? 'seguido' : ''}" data-mid="${esc(m.id || '')}">${!mio && !seguido ? `<span class="de">${esc(m.nombre)} <i>· ${esc(ROLES[m.rol]?.n || '')}</i></span>` : ''}${m.resp ? `<button type="button" class="cita" data-ir="${esc(m.resp.id)}" aria-label="Ver el mensaje al que responde"><b>${esc(m.resp.autor === S.yo.uid ? 'Tú' : m.resp.nombre)}</b><span>${esc(m.resp.texto)}</span></button>` : ''}<p>${esc(m.texto)}</p><time>${m.id && !m.pendiente ? `<button class="x" data-resp="${esc(m.id)}" aria-label="Responder a este mensaje">Responder</button>` : ''}${S.yo.admin && m.id ? `<button class="x" data-borra="${esc(m.id)}" aria-label="Borrar mensaje">Borrar</button>` : ''}${m.pendiente ? '<span title="Se enviará al tener cobertura">⏳ </span>' : ''}${hora(m.creado)}</time></div>`;
     }).join('') : `<p class="aviso">${c.nuevo ? `Escribe el primer mensaje a ${esc(c.titulo)}. Lo verá en su pestaña Mensajes y podrá contestarte.` : 'Aún no hay mensajes. ¡Escribe el primero!'}</p>`;
     if (abajo || ms.at(-1)?.autor === S.yo.uid) box.scrollTop = box.scrollHeight;
   }));
@@ -1243,7 +1268,8 @@ function vChat() {
     e.preventDefault();
     const i = $('#m-txt'), t = i.value.trim(); if (!t) return;
     i.value = '';
-    try { await B.enviar(c.ruta, t, c.nuevo); c.nuevo = null; } catch (x) { i.value = t; alertar(msgErr(x)); }
+    const r = resp; resp = null; pintaResp();
+    try { await B.enviar(c.ruta, t, c.nuevo, r); c.nuevo = null; } catch (x) { i.value = t; resp = r; pintaResp(); alertar(msgErr(x)); }
   };
   if (matchMedia('(pointer:fine)').matches) $('#m-txt').focus();
 }
@@ -1277,6 +1303,14 @@ function verTelefono() {
 }
 
 // ---------- Preceptuados (monitores) ----------
+const RACHA_ALEJA = 3;
+function rachasSinVenir({ planes, resp }) {
+  const hoy = ymd(new Date()), pas = planes.filter(p => p.fecha < hoy).sort((a, b) => a.fecha.localeCompare(b.fecha)), r = {};
+  const claves = new Set(Object.values(resp).flatMap(x => Object.keys(x || {})));
+  return new Proxy(r, { get: (_, k) => { if (typeof k !== 'string') return undefined;
+    let n = 0; for (let i = pas.length - 1; i >= 0 && resp[pas[i].fecha]?.[k]?.va !== true; i--) n++;
+    return n >= RACHA_ALEJA && (claves.has(k) || n === pas.length) ? n : 0; } });
+}
 // Cada monitor elige a sus preceptuados y marca, mes a mes del curso, si ya ha tenido la preceptuación con cada uno.
 // Debajo de cada nombre apunta notas de lo que hablan. Solo lo ven ese monitor y el administrador.
 const yaCogido = (nombre, mon) => `${nombre} ya es preceptuado de ${mon || 'otro monitor'}. Cada alumno solo puede tener un monitor de preceptuación: si hay que cambiarlo, habla con ${mon ? 'él o ella' : 'ese monitor'} o con el administrador.`;
@@ -1293,7 +1327,7 @@ function vPrecep() {
     <div id="pc"><p class="ayuda" style="padding:0 20px">Cargando…</p></div>`;
   $('#pc-ant').onclick = () => { P.curso--; pintaP(); };
   $('#pc-sig').onclick = () => { P.curso++; pintaP(); };
-  let datos = null, ninos = null;
+  let datos = null, ninos = null, alej = null;
   const hoyMes = ymd(new Date()).slice(0, 7);
   function pintaP() {
     const cab = main.querySelector('.pc-cab b'); if (cab) cab.textContent = `Curso ${P.curso}-${String(P.curso + 1).slice(2)}`;
@@ -1301,12 +1335,15 @@ function vPrecep() {
     const meses = mesesCurso(P.curso), lista = [...datos.lista].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
     if (!lista.length) { el.innerHTML = `<p class="vacio">${mio ? 'Aún no tienes preceptuados. Pulsa «Elegir alumnos» para añadirlos.' : 'Este monitor no tiene preceptuados.'}</p>`; return; }
     const hechos = mes => lista.filter(a => datos.ninos[a.clave]?.meses?.[mes]).length;
-    el.innerHTML = `<div class="pc-tabla-caja"><table class="pc-tabla">
+    const lejos = alej ? lista.filter(a => alej[a.clave]) : [];
+    el.innerHTML = `${lejos.length ? `<div class="tarjeta-aleja" role="status"><b>⚠️ ${lejos.length === 1 ? 'Un alumno se está alejando' : `${lejos.length} alumnos se están alejando`}</b>
+      <p>${lejos.map(a => `${esc(a.nombre)} (${alej[a.clave]} planes sin venir)`).join(', ')}. Quizá sea buen momento para hablar con ${lejos.length === 1 ? 'él o ella' : 'ellos'} o con su familia.</p></div>` : ''}
+      <div class="pc-tabla-caja"><table class="pc-tabla">
       <thead><tr><th scope="col">Alumno</th>${meses.map(m => `<th scope="col" class="${m.clave === hoyMes ? 'hoy' : ''}" title="${m.n}"><abbr title="${m.n}">${m.n.slice(0, 3)}</abbr><small>${hechos(m.clave)}/${lista.length}</small></th>`).join('')}</tr></thead>
       <tbody>${lista.map(a => {
         const f = datos.ninos[a.clave] || {}, notas = [...(f.notas || [])].sort((x, y) => y.fecha - x.fecha), ab = P.abiertas[a.clave];
         const total = meses.filter(m => f.meses?.[m.clave]).length;
-        return `<tr><th scope="row"><b>${esc(a.nombre)}</b><small>${total} de ${meses.length}${f.pendiente ? ' · ⏳' : ''}</small>
+        return `<tr><th scope="row"><b>${esc(a.nombre)}</b><small>${total} de ${meses.length}${f.pendiente ? ' · ⏳' : ''}</small>${alej?.[a.clave] ? `<small class="aleja">⚠️ ${alej[a.clave]} planes seguidos sin venir</small>` : ''}
             <button class="enlace pc-notas-btn" data-ab="${esc(a.clave)}" aria-expanded="${!!ab}">${ab ? 'Ocultar notas' : `Notas${notas.length ? ` (${notas.length})` : ''}`}</button>${S.yo.admin ? `<button class="enlace pc-pasa" data-pasa="${esc(a.clave)}" data-n="${esc(a.nombre)}">Pasar a otro monitor</button>` : ''}</th>
           ${meses.map(m => `<td class="${m.clave === hoyMes ? 'hoy' : ''}"><input type="checkbox" aria-label="${esc(a.nombre)}, ${m.n}" data-k="${esc(a.clave)}" data-n="${esc(a.nombre)}" data-mes="${m.clave}" ${f.meses?.[m.clave] ? 'checked' : ''} ${mio ? '' : 'disabled'}></td>`).join('')}</tr>
           ${ab ? `<tr class="pc-notas"><td colspan="${meses.length + 1}"><div class="pc-notas-in">
@@ -1393,6 +1430,8 @@ function vPrecep() {
     const faltan = datos.lista.filter(a => !asign[a.clave]); if (faltan.length) B.asignarPrecep(faltan);
   };
   escuchar(B.oirPrecep(P.de, x => { datos = x; pintaP(); apuntar(); }));
+  // Alumnos que se alejan: los que llevan RACHA_ALEJA planes pasados seguidos sin ir (marcados «No va» o sin responder).
+  B.estadisticas().then(d => { alej = rachasSinVenir(d); pintaP(); }).catch(() => {});
   escuchar(B.oirAsignaciones(a => { asign = a; Object.defineProperty(asign, '__listo', { value: true }); apuntar(); }));
   escuchar(B.oirPersonas(us => { ninos = mapaNinos(us); }));
   if (S.yo.admin) escuchar(B.oirUsuarios(us => {
@@ -1611,7 +1650,7 @@ if ('serviceWorker' in navigator && isSecureContext) {
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (!recargada && navigator.serviceWorker.controller) { recargada = true; location.reload(); } });
 }
 // Comprueba si hay una versión publicada más nueva que la abierta (al abrir y al volver a la app) y, si la hay, recarga.
-const VERSION_APP = '2026-12-15-6';
+const VERSION_APP = '2026-12-15-7';
 async function mirarVersion() {
   try {
     const v = (await fetch('version.json', { cache: 'no-store' }).then(r => r.json())).v;

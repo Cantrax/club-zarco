@@ -12,7 +12,9 @@ service cloud.firestore {
     function nuevo() { return request.resource.data; }
     // Un mensaje válido: lo firma quien lo manda, con su rol real, texto de 1 a 1000 caracteres y hora del servidor.
     function mensajeValido() {
-      return nuevo().keys().hasOnly(['autor', 'nombre', 'rol', 'texto', 'creado'])
+      return nuevo().keys().hasOnly(['autor', 'nombre', 'rol', 'texto', 'creado', 'resp'])
+        && (!('resp' in nuevo()) || (nuevo().resp is map && nuevo().resp.keys().hasOnly(['id', 'autor', 'nombre', 'texto'])
+            && nuevo().resp.texto is string && nuevo().resp.texto.size() <= 120))
         && nuevo().autor == request.auth.uid
         && nuevo().rol == miRol()
         && nuevo().nombre is string && nuevo().nombre.size() <= 80
