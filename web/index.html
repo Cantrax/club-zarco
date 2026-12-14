@@ -1286,7 +1286,7 @@ const mesesCurso = ini => MESES.map((n, i) => { const m = (8 + i) % 12, y = ini 
 function vPrecep() {
   S.precep ||= { curso: cursoDe(new Date()), de: S.yo.uid, abiertas: {} };
   const P = S.precep, mio = P.de === S.yo.uid;
-  main.innerHTML = `<section class="seccion"><h1>Preceptuados</h1><p>${mio ? 'Marca cada mes si ya has tenido la preceptuación con cada uno y apunta de qué habéis hablado. Solo lo ves tú (y el administrador).' : 'Estás viendo los preceptuados de otro monitor. Solo puedes mirarlos.'}</p>
+  main.innerHTML = `<section class="seccion"><h1>Preceptuados</h1><p>${mio ? 'Marca cada mes si ya has tenido la preceptuación con cada uno y apunta de qué habéis hablado. Solo lo ves tú.' : 'Estás viendo los preceptuados de otro monitor. Solo puedes mirarlos.'}</p>
     ${S.yo.admin ? '<label for="pc-de">Ver los de</label><select id="pc-de"><option>Cargando…</option></select>' : ''}
     <div class="pc-cab"><button class="btn claro" id="pc-ant" aria-label="Curso anterior">‹</button><b>Curso ${P.curso}-${String(P.curso + 1).slice(2)}</b><button class="btn claro" id="pc-sig" aria-label="Curso siguiente">›</button>
     ${mio ? '<button class="btn" id="pc-elegir">Elegir alumnos</button>' : ''}</div></section>
@@ -1611,7 +1611,7 @@ if ('serviceWorker' in navigator && isSecureContext) {
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (!recargada && navigator.serviceWorker.controller) { recargada = true; location.reload(); } });
 }
 // Comprueba si hay una versión publicada más nueva que la abierta (al abrir y al volver a la app) y, si la hay, recarga.
-const VERSION_APP = '2026-12-15-5';
+const VERSION_APP = '2026-12-15-6';
 async function mirarVersion() {
   try {
     const v = (await fetch('version.json', { cache: 'no-store' }).then(r => r.json())).v;
