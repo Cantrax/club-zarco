@@ -77,6 +77,17 @@ service cloud.firestore {
       }
     }
 
+    // De qué monitor es preceptuado cada alumno (uno solo). Los monitores lo ven para no coger a uno que ya tiene otro;
+    // las notas y los meses siguen en preceptuacion/{uid}, que solo ve su monitor y el administrador.
+    match /asignacionPrecep/{clave} {
+      allow read: if esMonitor();
+      allow create: if esMonitor() && nuevo().monitor == request.auth.uid
+        && nuevo().keys().hasOnly(['monitor', 'monitorNombre', 'nombre']) && nuevo().nombre is string && nuevo().nombre.size() <= 80;
+      allow update: if esMonitor() && resource.data.monitor == request.auth.uid && nuevo().monitor == request.auth.uid
+        && nuevo().keys().hasOnly(['monitor', 'monitorNombre', 'nombre']);
+      allow delete: if esAdmin() || (esMonitor() && resource.data.monitor == request.auth.uid);
+    }
+
     // Copia de cada plan por fecha, para las estadísticas.
     match /planesHistorial/{fecha} {
       allow read, write: if esMonitor();
