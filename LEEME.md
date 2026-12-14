@@ -159,3 +159,9 @@ Los padres dan su teléfono al crear la cuenta. Los monitores lo ven en cada cha
 - Los chats privados son solo entre monitores y familias. Los alumnos ya no tienen la pestaña Mensajes (solo ven el Plan, sin barra de pestañas).
 - Al empezar un privado, el monitor solo puede elegir familias. Los privados antiguos con alumnos ya no se muestran.
 - Las reglas de Firebase no dejan crear privados con alumnos ni escribir en los antiguos, y los alumnos no pueden leerlos.
+
+## Aspecto: animaciones, burbujas e ilustraciones
+
+- **Animaciones:** al cambiar de pestaña las tarjetas entran deslizando una tras otra; el botón Va / No va (y Puedo / No puedo) rebota al pulsarlo; los mensajes nuevos entran deslizando; las ventanas suben suavemente. Si el móvil tiene activado «reducir movimiento», no hay animaciones.
+- **Burbujas de chat:** cada persona tiene un avatar y un color fijo (sale de su id, `colorDe`). Los mensajes seguidos de la misma persona van agrupados y el último lleva colita.
+- **Ilustraciones:** las pantallas vacías (plan, mensajes, grupos, solicitudes, preceptuados, estadísticas, chat sin mensajes) tienen un dibujo que flota (`ILUS` en index.html).

@@ -297,7 +297,45 @@ nav.muchas button{font-size:9.5px;padding-left:0;padding-right:0;letter-spacing:
 #instalar .t-x{color:var(--mut)}
 .pasos{margin:0 0 16px;padding-left:22px;display:grid;gap:10px}
 .ico-ios{width:22px;height:22px;vertical-align:-5px;color:var(--blue)}
-@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+/* 81 · Burbujas de chat */
+.fila{display:flex;align-items:flex-end;gap:6px;align-self:flex-start;max-width:86%}
+.fila .m{max-width:100%}
+.av-m{width:28px;height:28px;border-radius:50%;flex:none;display:grid;place-items:center;font-size:11px;font-weight:700;background:var(--kb);color:var(--kf)}
+.av-m:empty{background:none}
+.m{position:relative;border:0;box-shadow:0 1px 1px rgba(0,0,0,.06)}
+.m:not(.mio){background:var(--card)}
+.m .de{color:var(--kf,var(--blue))}
+.m.seguido{border-top-left-radius:6px}.m.mio.seguido{border-top-left-radius:18px;border-top-right-radius:6px}
+.fila.seguido,.m.mio.seguido{margin-top:-2px}
+.m:not(.cola){border-bottom-left-radius:6px}.m.mio:not(.cola){border-bottom-left-radius:18px;border-bottom-right-radius:6px}
+.m.cola::after{content:"";position:absolute;bottom:0;left:-6px;width:12px;height:12px;background:inherit;clip-path:polygon(100% 0,100% 100%,0 100%)}
+.m.mio.cola::after{left:auto;right:-6px;clip-path:polygon(0 0,100% 100%,0 100%)}
+.m.cola{border-bottom-left-radius:4px}.m.mio.cola{border-bottom-left-radius:18px;border-bottom-right-radius:4px}
+.k0{--kb:light-dark(#fae5dc,#4a2416);--kf:light-dark(#b2461f,#f5b59c)}.k1{--kb:light-dark(#e3f1d4,#1f3510);--kf:light-dark(#3b6d11,#b4d98a)}
+.k2{--kb:light-dark(#ece9fd,#2b2560);--kf:light-dark(#534ab7,#c4beff)}.k3{--kb:light-dark(#fbe3ec,#4b1528);--kf:light-dark(#a8345e,#f4b3cb)}
+.k4{--kb:light-dark(#dcf3ea,#0b3b2f);--kf:light-dark(#0f6e56,#8fdcc0)}.k5{--kb:light-dark(#faeccf,#412402);--kf:light-dark(#8a5208,#f4c46a)}
+.k6{--kb:light-dark(#dfeefb,#0c2f52);--kf:light-dark(#185fa5,#9cc9f2)}.k7{--kb:light-dark(#efe9e1,#3a332b);--kf:light-dark(#6b5a45,#d8c8b2)}
+/* 83 · Ilustraciones */
+.vacio svg.ilus,.aviso svg.ilus{width:150px;height:120px;margin:0 auto 6px;display:block;animation:flota 3.2s ease-in-out infinite}
+.aviso svg.ilus{width:120px;height:96px}
+.ilus .i1{fill:var(--blue)}.ilus .i2{fill:light-dark(#cfe9f8,#173d55)}.ilus .i3{fill:var(--line)}.ilus .isun{fill:var(--sun)}
+.ilus .iw{fill:none;stroke:#fff;stroke-width:5;stroke-linecap:round;stroke-linejoin:round}
+@keyframes flota{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+/* 75 · Animaciones */
+@keyframes entra{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@keyframes pop{0%{transform:scale(.7)}60%{transform:scale(1.12)}100%{transform:scale(1)}}
+@keyframes aparece{from{opacity:0}to{opacity:1}}
+@keyframes sube{from{opacity:0;transform:translateY(24px) scale(.97)}to{opacity:1;transform:none}}
+#main.anima :is(.seccion,.hero,.horas,.bloque,.tarjeta-avisos,.vacio,.lista>li,.usuarios>li,.st-cards>div,.pc-tabla-caja,.tarjeta-aleja,.contactos>li){animation:entra .5s cubic-bezier(.2,.8,.2,1.1) both}
+#main.anima :is(.horas,.lista>li:nth-child(2),.usuarios>li:nth-child(2),.st-cards>div:nth-child(2),.contactos>li:nth-child(2)){animation-delay:.06s}
+#main.anima :is(.bloque:nth-of-type(1),.lista>li:nth-child(3),.usuarios>li:nth-child(3),.st-cards>div:nth-child(3),.pc-tabla-caja,.contactos>li:nth-child(3)){animation-delay:.12s}
+#main.anima :is(.bloque:nth-of-type(2),.lista>li:nth-child(4),.usuarios>li:nth-child(4),.st-cards>div:nth-child(4)){animation-delay:.18s}
+#main.anima :is(.bloque:nth-of-type(n+3),.lista>li:nth-child(n+5),.usuarios>li:nth-child(n+5)){animation-delay:.24s}
+.pop{animation:pop .4s cubic-bezier(.2,.8,.2,1.3)}
+.m.recien:not(.fila .m),.fila.recien{animation:entra .35s cubic-bezier(.2,.8,.2,1.1) both}
+.velo{animation:aparece .2s ease-out}.velo .dialogo{animation:sube .32s cubic-bezier(.2,.8,.2,1.1)}
+nav button svg{transition:transform .25s cubic-bezier(.2,.8,.2,1.4)}nav button.on svg{transform:translateY(-2px) scale(1.12)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
 </style>
 </head>
 <body>
@@ -777,8 +815,10 @@ const main = $('#main'), nav = $('#nav');
 const limpiar = () => { off.forEach(f => f && f()); off = []; };
 const escuchar = f => off.push(f);
 
+let animaT;
 function pintar() {
   limpiar();
+  main.classList.add('anima'); clearTimeout(animaT); animaT = setTimeout(() => main.classList.remove('anima'), 1100);
   main.scrollTop = 0;
   if (!S.yo) { $('#yo').innerHTML = ''; nav.hidden = true; $('#toast')?.remove(); document.title = 'Club Zarco'; return vLogin(); }
   $('#yo').innerHTML = `<div class="yo"><div><b>${esc(S.yo.nombre)}</b><span>${S.yo.admin ? 'Administrador' : ROLES[S.yo.rol].n}</span></div><button class="salir campana" id="campana" aria-label="Avisos">${I.campana}</button><button class="salir" id="salir">Salir</button></div>`;
@@ -1032,7 +1072,7 @@ function pintaPlan() {
   const el = $('#plan'); if (!el) return;
   const p = S.plan, mon = S.yo.rol === 'monitor';
   if (!p) {
-    el.innerHTML = `<div class="vacio">${I.plan}<h2>Aún no hay plan</h2><p>${mon ? 'Prepara el plan de este viernes para que lo vean familias y alumnos.' : 'Los monitores todavía no han publicado el plan de este viernes. Vuelve a mirar pronto.'}</p>
+    el.innerHTML = `<div class="vacio">${ilus('plan')}<h2>Aún no hay plan</h2><p>${mon ? 'Prepara el plan de este viernes para que lo vean familias y alumnos.' : 'Los monitores todavía no han publicado el plan de este viernes. Vuelve a mirar pronto.'}</p>
       ${mon ? '<button class="btn" id="editar" style="margin-top:16px">Crear el plan</button>' : ''}</div>
       ${S.yo.rol === 'padre' ? '<section class="bloque asis" id="asis"></section>' : ''}`;
   } else {
@@ -1083,8 +1123,22 @@ function pintaEditor() {
   };
 }
 
+// Dibujos sencillos para las pantallas vacías (usan los colores de la app y se adaptan al modo oscuro)
+const ILUS = {
+  mensajes: '<ellipse class="i3" cx="75" cy="110" rx="48" ry="6"/><rect class="i2" x="22" y="22" width="78" height="52" rx="14"/><polygon class="i2" points="38,72 34,88 54,72"/><circle class="i1" cx="45" cy="48" r="5"/><circle class="i1" cx="61" cy="48" r="5" opacity=".7"/><circle class="i1" cx="77" cy="48" r="5" opacity=".45"/><rect class="i1" x="66" y="44" width="62" height="42" rx="12"/><polygon class="i1" points="112,84 120,98 100,84"/><path class="iw" d="M82 62l8 8 16-16"/>',
+  plan: '<ellipse class="i3" cx="75" cy="110" rx="48" ry="6"/><rect class="i2" x="32" y="22" width="86" height="76" rx="14"/><rect class="i1" x="32" y="22" width="86" height="22" rx="11"/><rect class="i1" x="32" y="33" width="86" height="11"/><rect class="i1" x="50" y="14" width="8" height="18" rx="4"/><rect class="i1" x="92" y="14" width="8" height="18" rx="4"/><circle class="i1" cx="55" cy="62" r="5" opacity=".45"/><circle class="i1" cx="75" cy="62" r="5" opacity=".45"/><circle class="i1" cx="95" cy="62" r="5"/><circle class="i1" cx="55" cy="80" r="5" opacity=".45"/><circle class="i1" cx="75" cy="80" r="5" opacity=".45"/><path class="isun" d="M118 18l4 9 9 1-7 6 2 9-8-5-8 5 2-9-7-6 9-1z"/>',
+  grupo: '<ellipse class="i3" cx="75" cy="110" rx="52" ry="6"/><circle class="i2" cx="45" cy="46" r="14"/><rect class="i2" x="25" y="64" width="40" height="34" rx="16"/><circle class="i2" cx="105" cy="46" r="14"/><rect class="i2" x="85" y="64" width="40" height="34" rx="16"/><circle class="i1" cx="75" cy="40" r="17"/><rect class="i1" x="51" y="62" width="48" height="40" rx="19"/>',
+  buzon: '<ellipse class="i3" cx="75" cy="110" rx="48" ry="6"/><rect class="i2" x="28" y="40" width="94" height="62" rx="14"/><path class="i1" d="M28 66h28l8 12h22l8-12h28v22a14 14 0 0 1-14 14H42a14 14 0 0 1-14-14z"/><circle class="i1" cx="75" cy="30" r="18"/><path class="iw" d="M66 30l7 7 12-13"/>',
+  cuaderno: '<ellipse class="i3" cx="75" cy="110" rx="46" ry="6"/><rect class="i2" x="38" y="16" width="74" height="88" rx="10"/><rect class="i1" x="38" y="16" width="16" height="88" rx="8"/><rect class="i1" x="64" y="36" width="36" height="6" rx="3" opacity=".5"/><rect class="i1" x="64" y="52" width="30" height="6" rx="3" opacity=".5"/><rect class="i1" x="64" y="68" width="34" height="6" rx="3" opacity=".5"/><path class="isun" d="M108 70l14-14 8 8-14 14-10 2z"/>',
+  grafica: '<ellipse class="i3" cx="75" cy="110" rx="50" ry="6"/><rect class="i2" x="26" y="18" width="98" height="84" rx="14"/><rect class="i1" x="42" y="64" width="14" height="26" rx="4" opacity=".5"/><rect class="i1" x="62" y="48" width="14" height="42" rx="4" opacity=".75"/><rect class="i1" x="82" y="34" width="14" height="56" rx="4"/><circle class="isun" cx="108" cy="32" r="8"/>'
+};
+// Color fijo para cada persona en los chats (avatar y nombre)
+const colorDe = id => 'k' + ([...String(id || '')].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) >>> 0, 7) % 8);
+const ilus = t => `<svg class="ilus" viewBox="0 0 150 120" aria-hidden="true">${ILUS[t]}</svg>`;
+const vacioIlus = (t, titulo, texto) => `<div class="vacio">${ilus(t)}${titulo ? `<h2>${titulo}</h2>` : ''}<p>${texto}</p></div>`;
+
 function lista(items, vacio, extra = () => '') {
-  if (!items.length) return `<p class="vacio">${vacio}</p>`;
+  if (!items.length) return vacioIlus('grupo', 'Ningún grupo todavía', vacio);
   return `<ul class="lista">${items.map(c => `<li><button data-id="${esc(c.id)}"><span class="av">${ini(c.nombre)}</span><b>${esc(c.nombre)}</b><em>${extra(c)}</em><small>${esc(c.ultimo || 'Sin mensajes todavía')}</small></button></li>`).join('')}</ul>`;
 }
 const abrirDesde = (items, sub) => main.querySelectorAll('.lista [data-id]').forEach(b => b.onclick = () => {
@@ -1147,7 +1201,7 @@ function abrirPrivado(c, existe) {
   pintar();
 }
 function listaPrivados(items, vacio) {
-  if (!items.length) return `<div class="vacio">${I.chat}<p>${vacio}</p></div>`;
+  if (!items.length) return vacioIlus('mensajes', S.yo.rol === 'monitor' ? 'Ningún privado todavía' : 'Todo tranquilo por aquí', vacio);
   return `<ul class="lista">${items.map(c => {
     const yoMon = c.monitor === S.yo.uid, nombre = S.yo.rol !== 'monitor' ? c.monitorNombre : yoMon ? c.personaNombre : `${c.monitorNombre} → ${c.personaNombre}`;
     const etq = S.yo.rol !== 'monitor' ? 'Monitor' : c.personaRol === 'padre' ? 'Familia' : 'Alumno';
@@ -1218,7 +1272,7 @@ function vChat() {
   escuchar(() => { main.style.overflow = ''; });
   const v = $('#volver'); if (v) v.onclick = () => { S.chat = null; pintar(); };
   const box = $('#msgs');
-  let ms = [], resp = null;
+  let ms = [], resp = null; const vistos = new Set();
   const pintaResp = () => {
     const rb = $('#resp-b'); if (!rb) return;
     rb.hidden = !resp;
@@ -1251,12 +1305,17 @@ function vChat() {
     ms = xs;
     const abajo = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
     let dia = '', prev = '';
-    box.innerHTML = ms.length ? ms.map(m => {
+    const primera = !vistos.size;
+    box.innerHTML = ms.length ? ms.map((m, i) => {
       const d = diaTxt(m.creado), mio = m.autor === S.yo.uid, seguido = prev === m.autor && dia === d;
+      const sig = ms[i + 1], ultimo = !sig || sig.autor !== m.autor || diaTxt(sig.creado) !== d;
+      const nuevo = !primera && m.id && !vistos.has(m.id); if (m.id) vistos.add(m.id);
       const sep = d !== dia ? `<span class="dia">${esc(d)}</span>` : '';
       dia = d; prev = m.autor;
-      return sep + `<div class="m ${mio ? 'mio' : ''} ${seguido ? 'seguido' : ''}" data-mid="${esc(m.id || '')}">${!mio && !seguido ? `<span class="de">${esc(m.nombre)} <i>· ${esc(ROLES[m.rol]?.n || '')}</i></span>` : ''}${m.resp ? `<button type="button" class="cita" data-ir="${esc(m.resp.id)}" aria-label="Ver el mensaje al que responde"><b>${esc(m.resp.autor === S.yo.uid ? 'Tú' : m.resp.nombre)}</b><span>${esc(m.resp.texto)}</span></button>` : ''}<p>${esc(m.texto)}</p><time>${m.id && !m.pendiente ? `<button class="x" data-resp="${esc(m.id)}" aria-label="Responder a este mensaje">Responder</button>` : ''}${S.yo.admin && m.id ? `<button class="x" data-borra="${esc(m.id)}" aria-label="Borrar mensaje">Borrar</button>` : ''}${m.pendiente ? '<span title="Se enviará al tener cobertura">⏳ </span>' : ''}${hora(m.creado)}</time></div>`;
-    }).join('') : `<p class="aviso">${c.nuevo ? `Escribe el primer mensaje a ${esc(c.titulo)}. Lo verá en su pestaña Mensajes y podrá contestarte.` : 'Aún no hay mensajes. ¡Escribe el primero!'}</p>`;
+      const k = colorDe(m.autor), cls = `m ${mio ? 'mio' : k} ${seguido ? 'seguido' : ''} ${ultimo ? 'cola' : ''} ${nuevo ? 'recien' : ''}`;
+      const burbuja = `<div class="${cls}" data-mid="${esc(m.id || '')}">${!mio && !seguido ? `<span class="de">${esc(m.nombre)} <i>· ${esc(ROLES[m.rol]?.n || '')}</i></span>` : ''}${m.resp ? `<button type="button" class="cita" data-ir="${esc(m.resp.id)}" aria-label="Ver el mensaje al que responde"><b>${esc(m.resp.autor === S.yo.uid ? 'Tú' : m.resp.nombre)}</b><span>${esc(m.resp.texto)}</span></button>` : ''}<p>${esc(m.texto)}</p><time>${m.id && !m.pendiente ? `<button class="x" data-resp="${esc(m.id)}" aria-label="Responder a este mensaje">Responder</button>` : ''}${S.yo.admin && m.id ? `<button class="x" data-borra="${esc(m.id)}" aria-label="Borrar mensaje">Borrar</button>` : ''}${m.pendiente ? '<span title="Se enviará al tener cobertura">⏳ </span>' : ''}${hora(m.creado)}</time></div>`;
+      return sep + (mio ? burbuja : `<div class="fila ${seguido ? 'seguido' : ''} ${nuevo ? 'recien' : ''}"><span class="av-m ${k}" aria-hidden="true">${ultimo ? ini(m.nombre) : ''}</span>${burbuja}</div>`);
+    }).join('') : `<div class="aviso">${ilus('mensajes')}<p>${c.nuevo ? `Escribe el primer mensaje a ${esc(c.titulo)}. Lo verá en su pestaña Mensajes y podrá contestarte.` : 'Aún no hay mensajes. ¡Escribe el primero!'}</p></div>`;
     if (abajo || ms.at(-1)?.autor === S.yo.uid) box.scrollTop = box.scrollHeight;
   }));
   box.scrollTop = box.scrollHeight;
@@ -1269,6 +1328,14 @@ function vChat() {
   };
   if (matchMedia('(pointer:fine)').matches) $('#m-txt').focus();
 }
+// Rebote en el botón que se acaba de pulsar (Va / No va, Puedo / No puedo), aunque la lista se vuelva a pintar
+let toque = null;
+document.addEventListener('click', e => { const b = e.target.closest('[data-va],[data-puede]'); toque = b ? { sel: b.dataset.puede !== undefined ? `[data-puede="${b.dataset.puede}"]` : `[data-va="${b.dataset.va}"][data-k="${CSS.escape(b.dataset.k || '')}"]`, t: Date.now() } : toque; }, true);
+new MutationObserver(() => {
+  if (!toque || Date.now() - toque.t > 2000) return;
+  const b = main.querySelector(`${toque.sel}.si, ${toque.sel}.no`); if (b && !b.classList.contains('pop')) { b.classList.add('pop'); toque = null; }
+}).observe(main, { childList: true, subtree: true });
+
 // ---------- Teléfono de contacto ----------
 // Los monitores que se registraron antes de pedirlo lo añaden desde el plan. Cualquiera lo cambia tocando su nombre arriba.
 const tarjetaTelefono = () => S.yo.rol === 'monitor' && !S.yo.telefono ? `<div class="tarjeta-avisos" id="t-tel">${I.campana}<div><b>Añade tu teléfono de contacto</b><p>Las familias lo verán en la app para llamarte o escribirte por WhatsApp.</p>
@@ -1329,7 +1396,7 @@ function vPrecep() {
     const cab = main.querySelector('.pc-cab b'); if (cab) cab.textContent = `Curso ${P.curso}-${String(P.curso + 1).slice(2)}`;
     const el = $('#pc'); if (!el || !datos) return;
     const meses = mesesCurso(P.curso), lista = [...datos.lista].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
-    if (!lista.length) { el.innerHTML = `<p class="vacio">${mio ? 'Aún no tienes preceptuados. Pulsa «Elegir alumnos» para añadirlos.' : 'Este monitor no tiene preceptuados.'}</p>`; return; }
+    if (!lista.length) { el.innerHTML = vacioIlus('cuaderno', mio ? 'Aún no tienes preceptuados' : 'Sin preceptuados', mio ? 'Pulsa «Elegir alumnos» para añadirlos.' : 'Este monitor no tiene preceptuados.'); return; }
     const hechos = mes => lista.filter(a => datos.ninos[a.clave]?.meses?.[mes]).length;
     const lejos = alej ? lista.filter(a => alej[a.clave]) : [];
     el.innerHTML = `${lejos.length ? `<div class="tarjeta-aleja" role="status"><b>⚠️ ${lejos.length === 1 ? 'Un alumno se está alejando' : `${lejos.length} alumnos se están alejando`}</b>
@@ -1449,7 +1516,7 @@ function vEstadisticas() {
     const el = $('#st'); if (!el || !datos || !ninos) return;
     const hoy = ymd(new Date()), { planes, resp } = datos;
     const pasados = planes.filter(p => p.fecha <= hoy);
-    if (!planes.length) { el.innerHTML = '<p class="vacio">Aún no hay planes guardados. Las estadísticas empiezan a contar desde el próximo plan.</p>'; return; }
+    if (!planes.length) { el.innerHTML = vacioIlus('grafica', 'Aún no hay datos', 'Las estadísticas empiezan a contar desde el próximo plan.'); return; }
     // Todos los niños: los conocidos ahora y los que respondieron alguna vez
     const todos = new Map(ninos);
     planes.forEach(p => Object.entries(resp[p.fecha] || {}).forEach(([k, r]) => { if (!todos.has(k)) todos.set(k, r.nombre); }));
@@ -1528,7 +1595,7 @@ function vSolicitudes() {
             ${x.telefono ? `<a class="btn claro" target="_blank" rel="noopener" href="https://wa.me/${telWa(x.telefono)}?text=${encodeURIComponent(msg)}">WhatsApp</a>` : ''}`}<button class="btn claro peligro-txt" data-quita="${esc(x.id)}" aria-label="Borrar del historial">${I.borrar}</button>`}</div>
       </li>`; };
     sol.innerHTML = vis.length ? `<ul class="usuarios">${vis.map(tarjeta).join('')}</ul>`
-      : `<div class="vacio">${I.buzon}<h2>${S.filtroSol === 'pendiente' ? 'Todo al día' : 'Nada por aquí'}</h2><p>${S.filtroSol === 'pendiente' ? 'No hay solicitudes pendientes. Cuando alguien pida un código te saldrá un aviso.' : 'No hay solicitudes en este apartado.'}</p></div>`;
+      : `<div class="vacio">${ilus('buzon')}<h2>${S.filtroSol === 'pendiente' ? 'Todo al día' : 'Nada por aquí'}</h2><p>${S.filtroSol === 'pendiente' ? 'No hay solicitudes pendientes. Cuando alguien pida un código te saldrá un aviso.' : 'No hay solicitudes en este apartado.'}</p></div>`;
   };
   $('#sf').onclick = e => { const b = e.target.closest('[data-f]'); if (!b) return; S.filtroSol = b.dataset.f; $('#sf').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); pinta(); };
   sol.onclick = e => {
@@ -1646,7 +1713,7 @@ if ('serviceWorker' in navigator && isSecureContext) {
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (!recargada && navigator.serviceWorker.controller) { recargada = true; location.reload(); } });
 }
 // Comprueba si hay una versión publicada más nueva que la abierta (al abrir y al volver a la app) y, si la hay, recarga.
-const VERSION_APP = '2026-12-15-8';
+const VERSION_APP = '2026-12-15-9';
 async function mirarVersion() {
   try {
     const v = (await fetch('version.json', { cache: 'no-store' }).then(r => r.json())).v;
