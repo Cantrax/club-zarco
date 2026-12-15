@@ -33,6 +33,14 @@ service cloud.firestore {
                 && nuevo().reac[request.auth.uid].n is string && nuevo().reac[request.auth.uid].n.size() <= 80));
     }
 
+    // Cada uno puede corregir o borrar su propio mensaje durante 15 minutos (MIN_CORREGIR en index.html).
+    function mioYReciente() { return resource.data.autor == request.auth.uid && request.time < resource.data.creado + duration.value(15, 'm'); }
+    function correccionValida() {
+      return mioYReciente() && nuevo().diff(resource.data).affectedKeys().hasOnly(['texto', 'editado'])
+        && nuevo().texto is string && nuevo().texto.size() > 0 && nuevo().texto.size() <= 1000
+        && nuevo().editado == request.time;
+    }
+
     // Cada usuario lee y escribe su propio perfil; el administrador, todos.
     // Para ser monitor hace falta un código de un solo uso de la colección codigoMonitor, que se gasta en la misma operación.
     // Los padres tienen que dar un teléfono y al menos un hijo (hijos: nombres; hijosClaves: "nombre.apellido" de cada uno).
@@ -122,6 +130,21 @@ service cloud.firestore {
       allow delete: if esAdmin();
     }
 
+    // Objetos perdidos: los ve todo el club, los apuntan y quitan los monitores, y una familia puede decir que es suyo.
+    match /perdidos/{id} {
+      allow read: if dentro() && activo();
+      allow create: if esMonitor() && nuevo().keys().hasOnly(['texto', 'donde', 'creado', 'por', 'porNombre'])
+        && nuevo().texto is string && nuevo().texto.size() > 1 && nuevo().texto.size() <= 120
+        && nuevo().donde is string && nuevo().donde.size() <= 80
+        && nuevo().por == request.auth.uid && nuevo().creado == request.time;
+      allow update: if dentro() && activo() && miRol() == 'padre'
+        && nuevo().diff(resource.data).affectedKeys().hasOnly(['reclama'])
+        && ((!('reclama' in resource.data) && nuevo().reclama.keys().hasOnly(['uid', 'nombre'])
+              && nuevo().reclama.uid == request.auth.uid && nuevo().reclama.nombre is string && nuevo().reclama.nombre.size() <= 80)
+            || (resource.data.reclama.uid == request.auth.uid && !('reclama' in nuevo())));
+      allow delete: if esMonitor();
+    }
+
     // Equipos al azar de cada plan: solo los monitores.
     match /equipos/{fecha} {
       allow read, delete: if esMonitor();
@@ -204,8 +227,8 @@ service cloud.firestore {
         // getAfter: el primer mensaje se manda a la vez que se crea el chat.
         allow create: if dentro() && dentroDe(getAfter(/databases/$(database)/documents/privados/$(id)).data) && mensajeValido()
           && getAfter(/databases/$(database)/documents/privados/$(id)).data.get('personaRol', '') == 'padre';
-        allow update: if dentro() && activo() && dentroDe(chat()) && reaccionValida();
-        allow delete: if esAdmin();
+        allow update: if dentro() && activo() && dentroDe(chat()) && (reaccionValida() || correccionValida());
+        allow delete: if esAdmin() || (dentro() && activo() && dentroDe(chat()) && mioYReciente());
       }
     }
 
@@ -238,8 +261,8 @@ service cloud.firestore {
       match /mensajes/{m} {
         allow read: if esMonitor() || miembro();
         allow create: if (esMonitor() || miembro()) && mensajeValido();
-        allow update: if (esMonitor() || miembro()) && reaccionValida();
-        allow delete: if esAdmin();
+        allow update: if (esMonitor() || miembro()) && (reaccionValida() || correccionValida());
+        allow delete: if esAdmin() || ((esMonitor() || miembro()) && mioYReciente());
       }
     }
   }

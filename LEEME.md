@@ -180,3 +180,8 @@ Los padres dan su teléfono al crear la cuenta. Los monitores lo ven en cada cha
 - **Equipos al azar:** en Asistencia, los monitores tienen «🎲 Hacer equipos». Eligen cuántos grupos (de 2 a 10) y se reparten los niños marcados como «Va». Se guardan en `equipos/{fecha}` y los ven todos los monitores; si cambia quién va, avisa para repartir otra vez.
 - **Reacciones:** manteniendo pulsado un mensaje (o con ☺ / botón derecho) sale el menú con 👍 ❤️ 😂 😮 👏 🙏, Responder y Copiar. Se guardan en el mensaje como `reac.{uid} = {e, n}`. Al tocar una reacción se ve quién la ha puesto. Si se cambian los emojis, hay que hacerlo en `EMOJIS` (index.html) y en `reaccionValida` (firestore.rules). No mandan aviso al móvil.
 - **Mensaje fijado:** en los grupos de familias, los monitores pueden fijar un mensaje arriba (`chats/{id}.fijado`). Al tocarlo se va al mensaje original.
+
+## Cambios del plan, corregir mensajes y objetos perdidos
+- **Cambios del plan:** al editar el plan, si cambia el día, la hora de quedada, la de recogida o el lugar, todos ven «Ha cambiado el plan: antes 17:30, ahora 18:00». Se guarda el primer valor publicado en `planes/viernes.antes` (`cambiosDe` en index.html); si se vuelve al valor original, el aviso desaparece. La notificación de «Cambios en el plan» también lo dice.
+- **Corregir o borrar tu mensaje:** durante 15 minutos, desde el menú del mensaje. El límite está en `MIN_CORREGIR` (index.html) y en `mioYReciente` (firestore.rules). El administrador puede borrar siempre. Si el mensaje estaba fijado o citado, se actualiza.
+- **Objetos perdidos:** al final del Plan. Los monitores los apuntan y los quitan con «Entregado»; las familias pueden decir «Es nuestro». Colección `perdidos`. Sin fotos y sin aviso al móvil.

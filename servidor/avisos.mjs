@@ -43,8 +43,11 @@ const diaTxt = f => new Date(f + 'T12:00:00Z').toLocaleDateString('es-ES', { wee
 const plan = (await db.doc('planes/viernes').get()).data();
 if (plan) {
   if (plan.editado && plan.editado.toMillis() > desde.toMillis() && plan.editado.toMillis() <= ahora.toMillis()) {
-    const nuevo = plan.fecha !== estado.planFecha;
-    const cuerpo = corto(`${plan.titulo || 'Plan'} · ${diaTxt(plan.fecha)}${plan.quedada ? `, a las ${plan.quedada}` : ''}${plan.lugar ? ` en ${plan.lugar}` : ''}`);
+    const a = plan.antes || {}, nuevo = plan.fecha !== estado.planFecha && !a.fecha;
+    // Qué ha cambiado (lo apunta la app en plan.antes): «Quedamos a las 18:00 (antes 17:30)»
+    const cambios = [a.fecha && `Ahora es el ${diaTxt(plan.fecha)} (antes ${diaTxt(a.fecha)})`, a.quedada && `Quedamos a las ${plan.quedada} (antes ${a.quedada})`,
+      a.recogida && `Recogida a las ${plan.recogida} (antes ${a.recogida})`, a.lugar && `Lugar: ${plan.lugar} (antes ${a.lugar})`].filter(Boolean).join('. ');
+    const cuerpo = corto(cambios && !nuevo ? cambios : `${plan.titulo || 'Plan'} · ${diaTxt(plan.fecha)}${plan.quedada ? `, a las ${plan.quedada}` : ''}${plan.lugar ? ` en ${plan.lugar}` : ''}`);
     for (const uid of Object.keys(usuarios)) if (activo(uid) && uid !== plan.editadoPor)
       avisos.push({ uid, titulo: nuevo ? '📅 Nuevo plan del viernes' : '✏️ Cambios en el plan', cuerpo, tag: 'plan' });
   }
