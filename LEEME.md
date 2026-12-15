@@ -192,3 +192,6 @@ Los padres dan su teléfono al crear la cuenta. Los monitores lo ven en cada cha
 - **Menciones:** en los grupos, al escribir @ salen los nombres. Los monitores pueden mencionar a cualquier familia del grupo; las familias, a los monitores y a quien ya haya escrito (no ven la lista de miembros). Se guarda en el mensaje como `menc: {uid: nombre}` y la notificación dice «📣 X te ha mencionado».
 - **Deslizar para responder:** arrastrar un mensaje hacia la derecha.
 - **Salir del grupo:** las familias tienen «Salir del grupo» debajo del nombre, en los chats de grupo. Deja de ser miembro (`chats/{id}/miembros/{uid}`) y el chat se quita de su lista; para volver necesita el código. Los monitores no salen: ven todos los grupos.
+- **Sacar a una familia:** los monitores, en un grupo → icono de las personas → «Sacar del grupo». Se borra de `miembros` y el chat se quita de su lista. Si conserva el código puede volver a entrar (el código no cambia).
+- **Fondo de los chats:** dibujo suave con el logo y formas del club (SVG dentro del CSS de `.msgs`).
+- **Cambiar de pestaña deslizando:** con el dedo, hacia los lados. No actúa dentro de un chat, al editar el plan, en los campos ni en las tablas que se mueven de lado.

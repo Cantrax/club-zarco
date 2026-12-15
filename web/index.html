@@ -386,6 +386,16 @@ nav.muchas button{font-size:9.5px;padding-left:0;padding-right:0;letter-spacing:
 .suger button{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;text-align:left;padding:8px 14px;min-height:48px;font:inherit;color:var(--ink)}
 .suger button:hover,.suger button:focus{background:var(--soft)}
 .suger .av-m{width:32px;height:32px}
+/* 132 · Fondo de los chats: el logo y formas del club, muy suaves */
+.msgs{background:#f1f7fb url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240' fill='none' stroke='%23019cdf' stroke-opacity='.13' stroke-width='2' stroke-linejoin='round' stroke-linecap='round'%3E%3Cg transform='translate%2822 26%29 rotate%28-10%29 scale%28.26%29' stroke-width='7'%3E%3Cpath d='M0 0L133 0L25 124L22 124Z'/%3E%3Cpath d='M160 0L168 0L200 124L52 124Z'/%3E%3C/g%3E%3Cg transform='translate%28146 152%29 rotate%2812%29 scale%28.2%29' stroke-width='9'%3E%3Cpath d='M0 0L133 0L25 124L22 124Z'/%3E%3Cpath d='M160 0L168 0L200 124L52 124Z'/%3E%3C/g%3E%3Ccircle cx='146' cy='50' r='15'/%3E%3Cpath d='M131 50h30M146 35v30M136 39q10 11 0 22M156 39q-10 11 0 22'/%3E%3Cg transform='translate%28190 84%29 rotate%2810%29'%3E%3Crect width='28' height='25' rx='5'/%3E%3Cpath d='M0 9h28M8 -3v6M20 -3v6'/%3E%3C/g%3E%3Cpath d='M40 128h26a6 6 0 0 1 6 6v12a6 6 0 0 1-6 6H54l-8 8v-8h-6a6 6 0 0 1-6-6v-12a6 6 0 0 1 6-6z'/%3E%3Cpath d='M66 194l4 9 10 1-7 7 2 10-9-5-9 5 2-10-7-7 10-1z'/%3E%3Ccircle cx='108' cy='112' r='3'/%3E%3Ccircle cx='206' cy='28' r='4'/%3E%3Ccircle cx='20' cy='186' r='3'/%3E%3Ccircle cx='122' cy='218' r='4'/%3E%3Ccircle cx='222' cy='148' r='3'/%3E%3C/svg%3E")}
+.dia{box-shadow:0 1px 1px rgba(0,0,0,.05)}
+.msgs .m:not(.mio){background:#fff}
+/* 133 · Cambiar de pestaña deslizando */
+#main{touch-action:pan-y pinch-zoom}
+#main.dedo-fuera{transition:transform .2s,opacity .2s}
+#main.por-der{animation:porDer .28s cubic-bezier(.2,.8,.2,1)}#main.por-izq{animation:porIzq .28s cubic-bezier(.2,.8,.2,1)}
+@keyframes porDer{from{opacity:.2;transform:translateX(70px)}to{opacity:1;transform:none}}
+@keyframes porIzq{from{opacity:.2;transform:translateX(-70px)}to{opacity:1;transform:none}}
 /* 122 · Deslizar para responder */
 .msgs{overflow-x:hidden;touch-action:pan-y}
 .msgs .m.vuelve{transition:transform .22s cubic-bezier(.2,.8,.2,1)}
@@ -716,6 +726,7 @@ function demoBackend() {
       (db.miembros[e[0]] ||= {})[yo.uid] = { nombre: yo.nombre, telefono: yo.telefono || '' };
       emit(); return { id: e[0], nombre: e[1].nombre };
     },
+    async sacarDeChat(id, uid) { delete db.miembros[id]?.[uid]; emit(); },
     async salirChat(id) { yo.chats = yo.chats.filter(c => c.id !== id); delete db.miembros[id]?.[yo.uid]; emit(); }
   };
 }
@@ -1000,6 +1011,13 @@ async function firebaseBackend(cfg, adminUid) {
       await b.commit();
       return { id: chatId, nombre };
     },
+    // Un monitor saca a una familia: deja de ser miembro y el chat se quita de la lista de esa familia.
+    sacarDeChat: (id, uid) => F.runTransaction(db, async t => {
+      const ref = F.doc(db, 'usuarios', uid), u = await t.get(ref);
+      t.delete(F.doc(db, 'chats', id, 'miembros', uid));
+      const chats = u.exists() ? u.data().chats || [] : [], quedan = chats.filter(c => c.id !== id);
+      if (quedan.length < chats.length) t.update(ref, { chats: quedan });
+    }),
     // Una familia sale de un grupo: deja de ser miembro y el chat se quita de su lista.
     async salirChat(id) {
       const b = F.writeBatch(db), chats = (yo.chats || []).filter(c => c.id !== id);
@@ -1077,7 +1095,13 @@ function escucharSinLeer() {
   LE.offs.forEach(f => f && f()); Object.assign(LE, { uid, d: null, n: {}, hecho: {}, chats: [], privados: [], offs: [] });
   if (!uid) return;
   LE.offs = [B.oirLecturas(d => { LE.d = { desde: d.desde, chats: { ...d.chats } }; cuentaSinLeer(); }),
-    B.oirChats(xs => { LE.chats = xs; cuentaSinLeer(); pintaGuia(); }),
+    B.oirChats(xs => {
+      const id = S.chat?.ruta[0] === 'chats' && S.yo?.rol === 'padre' ? S.chat.ruta[1] : null;
+      const fuera = id && LE.chats.some(x => x.id === id) && !xs.some(x => x.id === id);
+      LE.chats = xs; cuentaSinLeer(); pintaGuia();
+      // Un monitor le ha sacado del grupo mientras lo tenía abierto
+      if (fuera && !S.saliendo) { document.querySelectorAll('.velo').forEach(v => v.remove()); S.chat = null; S.tab = 'chats'; pintar(); alertar('Ya no estás en este grupo.'); }
+    }),
     // El administrador ve todos los privados, pero solo le cuentan los suyos.
     B.oirPrivados(xs => { LE.privados = xs.filter(x => x.personaRol !== 'alumno' && (x.monitor === uid || x.persona === uid)); cuentaSinLeer(); })];
 }
@@ -1125,6 +1149,43 @@ function avisoAdmin(xs) {
 }
 
 nav.onclick = e => { const b = e.target.closest('[data-tab]'); if (!b) return; S.tab = b.dataset.tab; S.chat = null; S.editando = false; S.nuevo = null; pintar(); };
+
+// ---------- Cambiar de pestaña deslizando con el dedo ----------
+// No actúa dentro de un chat (ahí se desliza para responder), al editar el plan, en los campos ni en las tablas que se mueven de lado.
+{
+  let x0 = 0, y0 = 0, t0 = 0, cand = false, des = null, fin = 0;
+  const deLado = e => { for (let n = e; n && n !== main; n = n.parentElement) if (n.scrollWidth > n.clientWidth + 4 && /auto|scroll/.test(getComputedStyle(n).overflowX)) return true; return false; };
+  const suelta = () => { cand = false; des = null; main.classList.add('dedo-fuera'); main.style.transform = main.style.opacity = ''; setTimeout(() => main.classList.remove('dedo-fuera'), 220); };
+  main.addEventListener('pointerdown', e => {
+    if (des) suelta();
+    cand = e.isPrimary && e.pointerType !== 'mouse' && !!S.yo && !S.chat && !S.editando && !nav.hidden && e.clientX > 24 && e.clientX < innerWidth - 24
+      && !e.target.closest('input,textarea,select') && !deLado(e.target);
+    x0 = e.clientX; y0 = e.clientY; t0 = Date.now();
+  });
+  main.addEventListener('pointermove', e => {
+    const dx = e.clientX - x0, dy = e.clientY - y0;
+    if (cand && !des) {
+      if (Math.abs(dy) > 14) cand = false;
+      else if (Math.abs(dx) > 16 && Math.abs(dx) > Math.abs(dy) * 1.8) {
+        const ts = tabsDe(S.yo), i = ts.findIndex(t => t[0] === S.tab); cand = false; des = { ts, i, dx: 0 };
+      }
+    }
+    if (!des) return;
+    des.dx = dx; const hay = des.ts[des.i + (dx < 0 ? 1 : -1)];
+    const m = Math.sign(dx) * Math.min(hay ? 46 : 12, Math.abs(dx) * .35);   // en el extremo casi no se mueve: no hay más pestañas
+    main.style.transform = `translateX(${m}px)`; main.style.opacity = hay ? 1 - Math.min(.5, Math.abs(dx) / 260) : '';
+  });
+  main.addEventListener('pointerup', () => {
+    if (!des) { cand = false; return; }
+    const { ts, i, dx } = des, sig = ts[i + (dx < 0 ? 1 : -1)], rapido = Math.abs(dx) > 40 && Date.now() - t0 < 250; fin = Date.now();
+    if (!sig || (Math.abs(dx) < 80 && !rapido)) return suelta();
+    des = null; main.style.transform = main.style.opacity = '';
+    S.tab = sig[0]; S.nuevo = null; pintar(); main.classList.remove('anima');
+    const cl = dx < 0 ? 'por-der' : 'por-izq'; main.classList.remove('por-der', 'por-izq'); void main.offsetWidth; main.classList.add(cl); setTimeout(() => main.classList.remove(cl), 300);
+  });
+  main.addEventListener('pointercancel', () => { if (des) suelta(); cand = false; });
+  main.addEventListener('click', e => { if (Date.now() - fin < 350) { e.stopPropagation(); e.preventDefault(); } }, true);   // que al soltar no se pulse lo de debajo
+}
 
 function vLogin() {
   const r = S.rolSel, alta = S.modo === 'alta';
@@ -1805,14 +1866,21 @@ function vChat() {
     document.body.append(d);
     const fin = B.oirMiembros(c.ruta[1], ms => {
       d.querySelector('#mb-lst').innerHTML = ms.length ? ms.sort((a, b) => String(a.nombre).localeCompare(String(b.nombre), 'es')).map(m => `<li><b>${esc(m.nombre)}</b>${m.telefono
-        ? `<span><a href="tel:${esc(m.telefono.replace(/\s/g, ''))}">${esc(m.telefono)}</a> · <a target="_blank" rel="noopener" href="https://wa.me/${telWa(m.telefono)}">WhatsApp</a></span>` : '<span>Sin teléfono</span>'}</li>`).join('') : '<li>Todavía no ha entrado ninguna familia con el código.</li>';
+        ? `<span><a href="tel:${esc(m.telefono.replace(/\s/g, ''))}">${esc(m.telefono)}</a> · <a target="_blank" rel="noopener" href="https://wa.me/${telWa(m.telefono)}">WhatsApp</a></span>` : '<span>Sin teléfono</span>'}<button type="button" class="enlace sale-g" data-saca="${esc(m.id)}" data-n="${esc(m.nombre)}">Sacar del grupo</button></li>`).join('') : '<li>Todavía no ha entrado ninguna familia con el código.</li>';
     });
     const cerrar = () => { fin(); d.remove(); };
-    d.querySelector('button').onclick = cerrar; d.onclick = e => { if (e.target === d) cerrar(); };
+    d.querySelector('.btn.claro.ancho').onclick = cerrar;
+    d.onclick = e => {
+      if (e.target === d) return cerrar();
+      const b = e.target.closest('[data-saca]'); if (!b) return;
+      confirmar(`¿Sacar a ${b.dataset.n} de «${c.titulo}»? Dejará de ver el chat y de recibir sus avisos. Los mensajes que ha escrito se quedan. Ojo: si todavía tiene el código del grupo, podrá volver a entrar.`, 'Sacar del grupo', () => B.sacarDeChat(c.ruta[1], b.dataset.saca));
+    };
     escuchar(() => d.isConnected && cerrar());
   };
   const sg = $('#sale-g'); if (sg) sg.onclick = () => confirmar(`¿Salir de «${c.titulo}»? Dejarás de ver sus mensajes y de recibir sus avisos. Los mensajes que has escrito se quedan. Para volver a entrar necesitarás el código del grupo.`, 'Salir del grupo', async () => {
-    await B.salirChat(c.ruta[1]); S.chat = null; S.tab = 'chats'; pintar();
+    S.saliendo = true;
+    try { await B.salirChat(c.ruta[1]); } finally { S.saliendo = false; }
+    S.chat = null; S.tab = 'chats'; pintar();
   });
   const bc = $('#borrar-chat'); if (bc) bc.onclick = () => confirmar(`Se borrará el chat «${c.titulo}» con todos sus mensajes y su código dejará de funcionar.`, 'Borrar chat', async () => { await B.borrarChat(c.ruta[1], c.codigo); S.chat = null; pintar(); });
   escuchar(B.oirMensajes(c.ruta, xs => {
@@ -2309,7 +2377,7 @@ if ('serviceWorker' in navigator && isSecureContext) {
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (!recargada && navigator.serviceWorker.controller) { recargada = true; location.reload(); } });
 }
 // Comprueba si hay una versión publicada más nueva que la abierta (al abrir y al volver a la app) y, si la hay, recarga.
-const VERSION_APP = '2026-12-15-20';
+const VERSION_APP = '2026-12-15-21';
 async function mirarVersion() {
   try {
     const v = (await fetch('version.json', { cache: 'no-store' }).then(r => r.json())).v;

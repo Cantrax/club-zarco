@@ -73,7 +73,10 @@ service cloud.firestore {
           && (!('hijos' in nuevo()) || hijosValidos())
           && (!('clave' in resource.data) || nuevo().clave == resource.data.clave))
         || (esAdmin() && nuevo().diff(resource.data).affectedKeys().hasOnly(['rol', 'nombre', 'bloqueado'])
-            && nuevo().rol in ['monitor', 'padre', 'alumno']);
+            && nuevo().rol in ['monitor', 'padre', 'alumno'])
+        // Un monitor solo puede quitar chats de la lista de una familia (al sacarla de un grupo), no añadir ni cambiar nada más.
+        || (esMonitor() && resource.data.rol == 'padre' && nuevo().diff(resource.data).affectedKeys().hasOnly(['chats'])
+            && nuevo().chats is list && nuevo().chats.size() < resource.data.chats.size() && resource.data.chats.hasAll(nuevo().chats));
     }
 
     // Códigos de un solo uso para crear cuentas de monitor: solo los ve y gestiona el administrador.
@@ -264,7 +267,8 @@ service cloud.firestore {
           && nuevo().keys().hasOnly(['codigo', 'nombre', 'telefono', 'creado'])
           && nuevo().codigo is string
           && get(/databases/$(database)/documents/codigos/$(nuevo().codigo)).data.chatId == chat;
-        allow delete: if esAdmin() || (dentro() && request.auth.uid == uid);
+        // Sale la propia familia, o la saca un monitor.
+        allow delete: if esMonitor() || (dentro() && request.auth.uid == uid);
       }
       match /mensajes/{m} {
         allow read: if esMonitor() || miembro();
