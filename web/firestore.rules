@@ -12,7 +12,8 @@ service cloud.firestore {
     function nuevo() { return request.resource.data; }
     // Un mensaje válido: lo firma quien lo manda, con su rol real, texto de 1 a 1000 caracteres y hora del servidor.
     function mensajeValido() {
-      return nuevo().keys().hasOnly(['autor', 'nombre', 'rol', 'texto', 'creado', 'resp'])
+      return nuevo().keys().hasOnly(['autor', 'nombre', 'rol', 'texto', 'creado', 'resp', 'menc'])
+        && (!('menc' in nuevo()) || (nuevo().menc is map && nuevo().menc.size() <= 10))
         && (!('resp' in nuevo()) || (nuevo().resp is map && nuevo().resp.keys().hasOnly(['id', 'autor', 'nombre', 'texto'])
             && nuevo().resp.texto is string && nuevo().resp.texto.size() <= 120))
         && nuevo().autor == request.auth.uid
@@ -128,6 +129,13 @@ service cloud.firestore {
       allow create, update: if esMonitor() && request.auth.uid == uid
         && nuevo().keys().hasOnly(['nombre', 'puede', 'cuando']) && nuevo().puede is bool && nuevo().nombre is string && nuevo().nombre.size() <= 80;
       allow delete: if esAdmin();
+    }
+
+    // Hasta dónde ha leído cada uno en sus chats (para el número de mensajes sin leer). Cada uno, solo lo suyo.
+    match /lecturas/{uid} {
+      allow read, delete: if dentro() && request.auth.uid == uid;
+      allow create, update: if dentro() && request.auth.uid == uid && nuevo().keys().hasOnly(['desde', 'chats'])
+        && nuevo().get('desde', 0) is number && nuevo().chats is map && nuevo().chats.size() <= 1000;
     }
 
     // Objetos perdidos: los ve todo el club, los apuntan y quitan los monitores, y una familia puede decir que es suyo.

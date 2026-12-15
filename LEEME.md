@@ -185,3 +185,9 @@ Los padres dan su teléfono al crear la cuenta. Los monitores lo ven en cada cha
 - **Cambios del plan:** al editar el plan, si cambia el día, la hora de quedada, la de recogida o el lugar, todos ven «Ha cambiado el plan: antes 17:30, ahora 18:00». Se guarda el primer valor publicado en `planes/viernes.antes` (`cambiosDe` en index.html); si se vuelve al valor original, el aviso desaparece. La notificación de «Cambios en el plan» también lo dice.
 - **Corregir o borrar tu mensaje:** durante 15 minutos, desde el menú del mensaje. El límite está en `MIN_CORREGIR` (index.html) y en `mioYReciente` (firestore.rules). El administrador puede borrar siempre. Si el mensaje estaba fijado o citado, se actualiza.
 - **Objetos perdidos:** al final del Plan. Los monitores los apuntan y los quitan con «Entregado»; las familias pueden decir «Es nuestro». Colección `perdidos`. Sin fotos y sin aviso al móvil.
+
+## Primeros pasos, mensajes sin leer, menciones y deslizar
+- **Primeros pasos:** a las familias a las que les falta añadir a su hijo o entrar en un grupo les sale una guía de 3 pasos en el Plan (hijo, grupo, avisos). Se puede ocultar (`zarco-guia-{uid}` en el móvil).
+- **Mensajes sin leer:** número en la pestaña y en cada chat, y línea «Mensajes nuevos» al abrirlo. Hasta dónde ha leído cada uno se guarda en `lecturas/{uid}` (solo lo ve esa persona), así que vale para todos sus dispositivos. Al estrenarlo, todo lo anterior cuenta como leído. Al administrador no le cuentan los privados de otros monitores.
+- **Menciones:** en los grupos, al escribir @ salen los nombres. Los monitores pueden mencionar a cualquier familia del grupo; las familias, a los monitores y a quien ya haya escrito (no ven la lista de miembros). Se guarda en el mensaje como `menc: {uid: nombre}` y la notificación dice «📣 X te ha mencionado».
+- **Deslizar para responder:** arrastrar un mensaje hacia la derecha.

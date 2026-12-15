@@ -73,9 +73,19 @@ for (const d of (await enRango(db.collection('chats'), 'actualizado').get()).doc
   if (!ms.length) continue;
   const gente = new Set((await d.ref.collection('miembros').get()).docs.map(x => x.id));
   if (c.creador) gente.add(c.creador);
-  for (const uid of gente) {
+  // Mencionados con @: familias del grupo o monitores (a estos les llega aunque no crearan el grupo, pero solo por lo que les mencionan).
+  const menc = {};
+  for (const m of ms) for (const uid of Object.keys(m.menc || {}))
+    if (uid !== m.autor && (gente.has(uid) || uid === ADMIN_UID || usuarios[uid]?.rol === 'monitor')) (menc[uid] ||= []).push(m);
+  for (const uid of new Set([...gente, ...Object.keys(menc)])) {
+    if (!activo(uid)) continue;
+    if (menc[uid]) {
+      const m = menc[uid].at(-1);
+      avisos.push({ uid, titulo: `📣 ${m.nombre} te ha mencionado`, cuerpo: corto(`${c.nombre || 'Grupo'}: ${m.texto}`), tag: `chat-${d.id}` });
+      continue;
+    }
     const suyos = ms.filter(m => m.autor !== uid);
-    if (!suyos.length || !activo(uid)) continue;
+    if (!suyos.length) continue;
     const ult = suyos.at(-1);
     avisos.push({ uid, titulo: `💬 ${c.nombre || 'Grupo'}`, cuerpo: corto(`${suyos.length > 1 ? `${suyos.length} mensajes nuevos. ` : ''}${ult.nombre}: ${ult.texto}`), tag: `chat-${d.id}` });
   }

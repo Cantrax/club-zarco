@@ -362,6 +362,35 @@ nav.muchas button{font-size:9.5px;padding-left:0;padding-right:0;letter-spacing:
 .k2{--kb:light-dark(#ece9fd,#2b2560);--kf:light-dark(#534ab7,#c4beff)}.k3{--kb:light-dark(#fbe3ec,#4b1528);--kf:light-dark(#a8345e,#f4b3cb)}
 .k4{--kb:light-dark(#dcf3ea,#0b3b2f);--kf:light-dark(#0f6e56,#8fdcc0)}.k5{--kb:light-dark(#faeccf,#412402);--kf:light-dark(#8a5208,#f4c46a)}
 .k6{--kb:light-dark(#dfeefb,#0c2f52);--kf:light-dark(#185fa5,#9cc9f2)}.k7{--kb:light-dark(#efe9e1,#3a332b);--kf:light-dark(#6b5a45,#d8c8b2)}
+/* 117 · Primeros pasos */
+.guia{margin:16px 20px 0;padding:16px;border-radius:18px;background:#fff;border:1.5px solid #bfe0f3}
+.guia h2{font-size:19px;margin:0 0 2px}.guia>p{margin:0 0 10px;color:var(--mut);font-size:14px}
+.guia ol{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.guia li{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.guia li>i{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:600;background:#eaf6fd;color:var(--blue-d);flex:none}
+.guia li.ok>i{background:#1a7f45;color:#fff}.guia li.ok b{color:var(--mut);font-weight:500}
+.guia li div{flex:1 1 150px;min-width:0}.guia li b{display:block}.guia li small{display:block;color:var(--mut);font-size:13px}
+.guia .btn{min-height:44px;padding:8px 14px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+/* 119 · Sin leer */
+.nl{grid-row:2;grid-column:3;justify-self:end;font-style:normal;background:#c62828;color:#fff;border-radius:999px;min-width:22px;height:22px;padding:0 7px;font-size:12px;font-weight:600;display:grid;place-items:center}
+.lista button:has(.nl:not([hidden])) small{color:var(--ink);font-weight:500}
+.linea-n{display:flex;align-items:center;gap:10px;margin:10px 0 6px;font-size:13px;font-weight:600;color:var(--blue-d)}
+.linea-n::before,.linea-n::after{content:"";flex:1;height:1px;background:#8ccbee}
+/* 120 · Menciones */
+.menc{font-weight:600;color:var(--blue-d)}.m.mio .menc{color:#fff;text-decoration:underline;text-underline-offset:2px}
+.menc.yo{background:#ffe9a3;color:#3a2e00;border-radius:5px;padding:0 3px}
+.m.para-mi{box-shadow:inset 0 0 0 2px #f5b301}
+.suger{border-top:1px solid var(--line);background:#fff;max-height:200px;overflow-y:auto;flex:none}
+.suger button{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;text-align:left;padding:8px 14px;min-height:48px;font:inherit;color:var(--ink)}
+.suger button:hover,.suger button:focus{background:var(--soft)}
+.suger .av-m{width:32px;height:32px}
+/* 122 · Deslizar para responder */
+.msgs{overflow-x:hidden;touch-action:pan-y}
+.msgs .m.vuelve{transition:transform .22s cubic-bezier(.2,.8,.2,1)}
+#flecha{position:absolute;left:10px;width:34px;height:34px;border-radius:50%;background:#d9effc;color:var(--blue-d);display:grid;place-items:center;font-size:19px;pointer-events:none;opacity:0;z-index:1}
+#flecha.ya{background:var(--blue);color:#fff}
+.chat{position:relative}
 /* 105 · Cambios del plan */
 .cambios{margin:14px 16px 0;background:#fff6d6;border:1px solid #f0d98a;border-radius:16px;padding:12px 16px;color:#3a2e00}
 .cambios b{font-weight:600}.cambios p{margin:0 0 2px;font-weight:600}
@@ -500,6 +529,8 @@ const TABS = {
   padre: [['plan', 'Plan', I.plan], ['chats', 'Grupos', I.grupo], ['mensajes', 'Mensajes', I.chat]],
   monitor: [['plan', 'Plan', I.plan], ['familias', 'Grupos', I.grupo], ['privados', 'Privados', I.chat], ['precep', 'Preceptuados', I.precep]]
 };
+// Pestañas que llevan el número de mensajes sin leer
+const NLT = { chats: 'chats', familias: 'chats', mensajes: 'privados', privados: 'privados' };
 const tabsDe = u => u.admin ? [...TABS.monitor, ['solicitudes', 'Solicitudes', I.buzon], ['admin', 'Admin', I.admin]] : TABS[u.rol];
 const ERR = {
   'auth/invalid-credential': 'El correo o la contraseña no son correctos.', 'auth/wrong-password': 'La contraseña no es correcta.',
@@ -565,6 +596,7 @@ function demoBackend() {
       'hugo.sanz': { nombre: 'Hugo Sanz', va: false, por: 'p2', porNombre: 'Ana Ruiz', porRol: 'padre', actualizado: ahora - 90 * min } } },
     historial: {},
     equipos: {},
+    lecturas: {},
     perdidos: { o1: { texto: 'Sudadera gris, talla M', donde: 'En el perchero del local', creado: ahora - 4 * 864e5, por: 'm2', porNombre: 'Pablo Gil' } },
     dispo: {},
     precep: { 'monitor-demo': { lista: [{ clave: 'lucia.martin', nombre: 'Lucía Martín' }, { clave: 'daniel.ortega', nombre: 'Daniel Ortega Ruiz' }],
@@ -641,6 +673,9 @@ function demoBackend() {
     oirMensajes: (ruta, cb) => oir(() => { const o = db[ruta[0]][ruta[1]]; if (o) conId(o.msgs); cb(o ? o.msgs.slice() : []); }),
     async borrarMensaje(ruta, id) { const o = db[ruta[0]][ruta[1]]; o.msgs = o.msgs.filter(m => m.id !== id); emit(); },
     async corregirMensaje(ruta, id, texto) { Object.assign(db[ruta[0]][ruta[1]].msgs.find(m => m.id === id), { texto, editado: Date.now() }); emit(); },
+    oirLecturas: cb => oir(() => cb(db.lecturas[yo.uid] ||= { desde: ahora - 100 * min, chats: {} })),
+    async marcarLeido(id, t) { db.lecturas[yo.uid].chats[id] = t; emit(); },
+    async contarNuevos(ruta, t) { return (db[ruta[0]][ruta[1]]?.msgs || []).filter(m => m.creado >= t && m.autor !== yo.uid).length; },
     oirPerdidos: cb => oir(() => cb(Object.entries(db.perdidos).map(([id, x]) => ({ id, ...x })).sort((a, b) => b.creado - a.creado))),
     async nuevoPerdido(texto, donde) { db.perdidos['o' + Date.now()] = { texto, donde, creado: Date.now(), por: yo.uid, porNombre: yo.nombre }; emit(); },
     async reclamar(id, si) { if (si) db.perdidos[id].reclama = { uid: yo.uid, nombre: yo.nombre }; else delete db.perdidos[id].reclama; emit(); },
@@ -660,8 +695,8 @@ function demoBackend() {
     oirCodigosMonitor: cb => oir(() => cb(Object.entries(db.codigosMonitor).map(([id, c]) => ({ id, ...c })))),
     async crearCodigoMonitor(c, para = '') { db.codigosMonitor[c] ||= { para }; emit(); },
     async borrarCodigoMonitor(c) { delete db.codigosMonitor[c]; emit(); },
-    async enviar(ruta, texto, nuevo, resp) {
-      const m = { autor: yo.uid, nombre: yo.nombre, rol: yo.rol, texto, creado: Date.now(), ...(resp ? { resp } : {}) };
+    async enviar(ruta, texto, nuevo, resp, menc) {
+      const m = { autor: yo.uid, nombre: yo.nombre, rol: yo.rol, texto, creado: Date.now(), ...(resp ? { resp } : {}), ...(menc ? { menc } : {}) };
       if (nuevo && !db[ruta[0]][ruta[1]]) db[ruta[0]][ruta[1]] = { ...nuevo, msgs: [] };
       db[ruta[0]][ruta[1]].msgs.push(m);
       emit();
@@ -830,6 +865,13 @@ async function firebaseBackend(cfg, adminUid) {
       if (ultimo) b.update(F.doc(db, ...ruta), { ultimo: texto.slice(0, 90) });
       return alaCola(b.commit());
     },
+    // Hasta dónde ha leído cada uno: lecturas/{uid} = { desde, chats: { idChat: ms } }. Lo anterior a «desde» cuenta como leído.
+    oirLecturas: cb => F.onSnapshot(F.doc(db, 'lecturas', yo.uid), { includeMetadataChanges: true }, s => {
+      if (s.exists()) return cb({ desde: 0, chats: {}, ...s.data() });
+      if (!s.metadata.fromCache) F.setDoc(s.ref, { desde: Date.now(), chats: {} }).catch(() => {});
+    }, () => {}),
+    marcarLeido: (id, t) => F.setDoc(F.doc(db, 'lecturas', yo.uid), { chats: { [id]: t } }, { merge: true }),
+    contarNuevos: async (ruta, t) => (await F.getCountFromServer(F.query(F.collection(db, ...ruta, 'mensajes'), F.where('creado', '>', F.Timestamp.fromMillis(t))))).data().count,
     // Objetos perdidos: perdidos/{id}. Los apuntan y quitan los monitores; una familia puede decir que es suyo (reclama).
     oirPerdidos: cb => F.onSnapshot(F.query(F.collection(db, 'perdidos'), F.orderBy('creado', 'desc'), F.limit(60)), s => cb(s.docs.map(d => { const x = datos(d); return { ...x, id: d.id, creado: ms(x.creado) }; })), () => cb([])),
     nuevoPerdido: (texto, donde) => alaCola(F.setDoc(F.doc(F.collection(db, 'perdidos')), { texto, donde, creado: F.serverTimestamp(), por: yo.uid, porNombre: yo.nombre })),
@@ -877,9 +919,9 @@ async function firebaseBackend(cfg, adminUid) {
     borrarCodigoMonitor: c => F.deleteDoc(F.doc(db, 'codigoMonitor', c)),
     // nuevo: datos del chat privado cuando es el primer mensaje (el chat se crea junto con él).
     // resp: el mensaje al que se contesta (id, nombre y un trozo del texto), para mostrarlo citado.
-    async enviar(ruta, texto, nuevo, resp) {
+    async enviar(ruta, texto, nuevo, resp, menc) {
       const b = F.writeBatch(db);
-      b.set(F.doc(F.collection(db, ...ruta, 'mensajes')), { autor: yo.uid, nombre: yo.nombre, rol: yo.rol, texto, creado: F.serverTimestamp(), ...(resp ? { resp } : {}) });
+      b.set(F.doc(F.collection(db, ...ruta, 'mensajes')), { autor: yo.uid, nombre: yo.nombre, rol: yo.rol, texto, creado: F.serverTimestamp(), ...(resp ? { resp } : {}), ...(menc ? { menc } : {}) });
       const cab = { ultimo: texto.slice(0, 90), actualizado: F.serverTimestamp() };
       if (nuevo) b.set(F.doc(db, ...ruta), { ...nuevo, ...cab, creado: F.serverTimestamp() });
       else b.set(F.doc(db, ...ruta), cab, { merge: true });
@@ -933,7 +975,14 @@ async function firebaseBackend(cfg, adminUid) {
     oirChats(cb) {
       if (yo.rol === 'monitor') return F.onSnapshot(F.query(F.collection(db, 'chats'), F.orderBy('actualizado', 'desc')),
         s => cb(s.docs.map(d => { const x = datos(d); return { id: d.id, ...x, actualizado: ms(x.actualizado) }; })), () => cb([]));
-      return F.onSnapshot(F.doc(db, 'usuarios', yo.uid), s => { yo.chats = s.data()?.chats || []; cb(yo.chats); }, () => cb([]));
+      // Un padre: su lista de chats y, de cada uno, el último mensaje y su hora.
+      const extra = {}, oye = {};
+      const da = () => cb(yo.chats.map(c => ({ ...c, ...extra[c.id] })).sort((a, b) => (b.actualizado || 0) - (a.actualizado || 0)));
+      const fin = F.onSnapshot(F.doc(db, 'usuarios', yo.uid), s => {
+        yo.chats = s.data()?.chats || []; da();
+        yo.chats.forEach(c => oye[c.id] ||= F.onSnapshot(F.doc(db, 'chats', c.id), d => { const x = d.exists() ? datos(d) : {}; extra[c.id] = { ultimo: x.ultimo || '', actualizado: ms(x.actualizado) }; da(); }, () => {}));
+      }, () => cb([]));
+      return () => { fin(); Object.values(oye).forEach(f => f()); };
     },
     async unirse(codigo) {
       const s = await F.getDoc(F.doc(db, 'codigos', codigo));
@@ -987,6 +1036,7 @@ function pintar() {
   const hd0 = document.querySelector('header'); hd0.classList.remove('sobre'); hd0.style.opacity = hd0.style.transform = hd0.style.pointerEvents = main.style.marginTop = '';
   main.classList.add('anima'); clearTimeout(animaT); animaT = setTimeout(() => main.classList.remove('anima'), 1100);
   main.scrollTop = 0;
+  escucharSinLeer();
   if (!S.yo) { $('#yo').innerHTML = ''; nav.hidden = true; $('#toast')?.remove(); document.title = 'Club Zarco'; return vLogin(); }
   $('#yo').innerHTML = `<div class="yo"><div><b>${esc(S.yo.nombre)}</b><span>${S.yo.admin ? 'Administrador' : ROLES[S.yo.rol].n}</span></div><button class="salir campana" id="campana" aria-label="Avisos">${I.campana}</button><button class="salir" id="salir">Salir</button></div>`;
   $('#campana').onclick = verAvisos; renovarAvisos(); B.ponerContacto();
@@ -996,11 +1046,54 @@ function pintar() {
   const tabs = tabsDe(S.yo);
   if (!tabs.some(t => t[0] === S.tab)) S.tab = 'plan';
   nav.hidden = tabs.length < 2; nav.classList.toggle('muchas', tabs.length > 5);
-  nav.innerHTML = tabs.map(([k, n, ic]) => `<button data-tab="${k}" class="${k === S.tab ? 'on' : ''}">${ic}${n}${k === 'solicitudes' ? '<span class="badge" id="badge" hidden></span>' : ''}</button>`).join('');
+  nav.innerHTML = tabs.map(([k, n, ic]) => `<button data-tab="${k}" class="${k === S.tab ? 'on' : ''}">${ic}${n}${k === 'solicitudes' ? '<span class="badge" id="badge" hidden></span>' : NLT[k] ? `<span class="badge" data-nlt="${NLT[k]}" aria-label="mensajes sin leer" hidden></span>` : ''}</button>`).join('');
+  pintaSinLeer();
   if (S.yo.admin) escuchar(B.oirSolicitudes(avisoAdmin));
   if (S.chat) return vChat();
   ({ plan: vPlan, mensajes: vMensajes, privados: vPrivados, precep: vPrecep, chats: vChatsPadre, familias: vFamilias, solicitudes: vSolicitudes, admin: vAdmin })[S.tab]();
 }
+// ---------- Mensajes sin leer ----------
+// Se escucha mientras dura la sesión (no por pantalla): pone el número en las pestañas y en cada chat.
+const LE = { uid: null, d: null, n: {}, hecho: {}, chats: [], privados: [], offs: [] };
+const leidoDe = id => LE.d ? LE.d.chats[id] ?? LE.d.desde : null;
+const abierto = id => S.chat?.ruta[1] === id && document.visibilityState === 'visible';
+function escucharSinLeer() {
+  const uid = S.yo && S.yo.rol !== 'alumno' && (!S.yo.bloqueado || S.yo.admin) ? S.yo.uid : null;
+  if (LE.uid === uid) return;
+  LE.offs.forEach(f => f && f()); Object.assign(LE, { uid, d: null, n: {}, hecho: {}, chats: [], privados: [], offs: [] });
+  if (!uid) return;
+  LE.offs = [B.oirLecturas(d => { LE.d = { desde: d.desde, chats: { ...d.chats } }; cuentaSinLeer(); }),
+    B.oirChats(xs => { LE.chats = xs; cuentaSinLeer(); pintaGuia(); }),
+    // El administrador ve todos los privados, pero solo le cuentan los suyos.
+    B.oirPrivados(xs => { LE.privados = xs.filter(x => x.personaRol !== 'alumno' && (x.monitor === uid || x.persona === uid)); cuentaSinLeer(); })];
+}
+function cuentaSinLeer() {
+  if (!LE.d) return;
+  for (const col of ['chats', 'privados']) for (const { id, actualizado } of LE[col]) {
+    const t = leidoDe(id);
+    if (!(actualizado >= t) || abierto(id)) { LE.n[id] = 0; delete LE.hecho[id]; continue; }
+    const sello = `${actualizado}|${t}`; if (LE.hecho[id] === sello) continue;
+    LE.hecho[id] = sello;
+    B.contarNuevos([col, id], t).catch(() => -1).then(n => { if (LE.hecho[id] === sello) { LE.n[id] = n; pintaSinLeer(); } });   // -1: sin cobertura, hay algo pero no se sabe cuánto
+  }
+  pintaSinLeer();
+}
+addEventListener('online', () => { LE.hecho = {}; cuentaSinLeer(); });
+const nlTxt = n => n < 0 ? '•' : n > 99 ? '99+' : n || '';
+const nlHTML = id => `<i class="nl" data-nl="${esc(id)}" aria-label="Mensajes sin leer" ${LE.n[id] ? '' : 'hidden'}>${nlTxt(LE.n[id])}</i>`;
+function pintaSinLeer() {
+  main.querySelectorAll('.nl[data-nl]').forEach(e => { const n = LE.n[e.dataset.nl]; e.hidden = !n; e.textContent = nlTxt(n); });
+  nav.querySelectorAll('[data-nlt]').forEach(e => {
+    const ns = LE[e.dataset.nlt].map(x => LE.n[x.id] || 0), suma = ns.reduce((a, n) => a + Math.max(0, n), 0) || (ns.some(n => n < 0) ? -1 : 0);
+    e.hidden = !suma; e.textContent = nlTxt(suma);
+  });
+}
+function marcarLeido(id, t) {
+  if (!LE.d || t < leidoDe(id)) return;
+  LE.d.chats[id] = t + 1; cuentaSinLeer();
+  B.marcarLeido(id, t + 1).catch(() => {});
+}
+
 // Aviso al administrador de solicitudes de código pendientes: número en la pestaña Admin, título de la pestaña del navegador y un aviso flotante.
 const vistas = new Set();
 function avisoAdmin(xs) {
@@ -1158,6 +1251,7 @@ function apuntarme() {
 }
 const botonesVa = (k, nombre, r) => `<div class="va" role="group" aria-label="¿Va ${esc(nombre)}?"><button data-va="1" data-k="${esc(k)}" data-n="${esc(nombre)}" aria-pressed="${r?.va === true}" class="${r?.va === true ? 'si' : ''}">${S.yo.rol === 'alumno' ? 'Voy' : 'Va'}</button><button data-va="0" data-k="${esc(k)}" data-n="${esc(nombre)}" aria-pressed="${r?.va === false}" class="${r?.va === false ? 'no' : ''}">${S.yo.rol === 'alumno' ? 'No voy' : 'No va'}</button></div>`;
 function pintaAsis() {
+  pintaGuia();
   const el = $('#asis'); if (!el) return;
   const rol = S.yo.rol, R = AS.resp;
   const quien = r => r?.pendiente ? '<small class="pend">⏳ Guardado en el móvil, se enviará al tener cobertura</small>' : r && r.por !== S.yo.uid ? `<small>Lo marcó ${esc(r.porNombre)}${r.porRol === 'monitor' ? ' (monitor)' : ''}</small>` : '';
@@ -1280,6 +1374,34 @@ function verEquipos() {
   escuchar(() => d.isConnected && cerrar());
 }
 
+// ---------- Primeros pasos (familias) ----------
+// Tres pasos en el plan hasta que la familia los termina o la oculta. Si solo faltan los avisos, ya los pide su propia tarjeta.
+let guiaVista = null;
+const guiaPasos = () => [(S.yo.hijosClaves || []).length > 0, (S.yo.chats || []).length > 0, avisosOn()];
+function guiaHace() {
+  if (S.yo?.rol !== 'padre' || lsL('zarco-guia-' + S.yo.uid) === '1') return false;
+  const p = guiaPasos();
+  if (!p[0] || !p[1]) guiaVista = S.yo.uid;
+  return guiaVista === S.yo.uid;
+}
+function pintaGuia() {
+  const el = $('#guia'); if (!el) return;
+  if (!guiaHace()) { el.innerHTML = ''; return; }
+  const p = guiaPasos(), hechos = p.filter(Boolean).length, sig = p.indexOf(false), sello = p.join(); if (el.dataset.s === sello && el.innerHTML) return;
+  el.dataset.s = sello;
+  const pasos = [['Añade a tu hijo', 'Para marcar si va a cada plan.', 'Añadir'], ['Entra en tu grupo', 'Con el código que te dan los monitores.', 'Entrar'], ['Activa los avisos', 'Te llegarán los planes y los mensajes.', 'Activar']];
+  el.innerHTML = `<section class="guia"><h2>${hechos === 3 ? '¡Todo listo!' : 'Primeros pasos'}</h2><p>${hechos === 3 ? 'Ya tienes la app preparada.' : `Llevas ${hechos} de 3.`}</p>
+    <ol>${pasos.map(([t, d, b], i) => `<li class="${p[i] ? 'ok' : ''}"><i aria-hidden="true">${p[i] ? '✓' : i + 1}</i><div><b>${t}${p[i] ? ' <span class="sr">(hecho)</span>' : ''}</b>${p[i] ? '' : `<small>${d}</small>`}</div>${p[i] ? '' : `<button class="btn ${i === sig ? '' : 'claro'}" data-paso="${i}">${b}</button>`}</li>`).join('')}</ol>
+    <button class="${hechos === 3 ? 'btn ancho' : 'enlace'}" id="guia-no" style="margin-top:14px">${hechos === 3 ? 'Entendido' : 'Ocultar esta guía'}</button></section>`;
+  $('#guia-no').onclick = () => { lsP('zarco-guia-' + S.yo.uid, '1'); pintaGuia(); };
+  el.querySelectorAll('[data-paso]').forEach(b => b.onclick = async () => {
+    if (b.dataset.paso === '0') { const s = $('#asis select'); $('#asis')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); s?.focus({ preventScroll: true }); }
+    else if (b.dataset.paso === '1') { S.tab = 'chats'; pintar(); $('#u-cod')?.focus(); }
+    else if (!AV_OK() || Notification.permission === 'denied' || (esIOS() && !instalada())) verAvisos();
+    else { b.disabled = true; avisoResultado(await activarAvisos()); b.disabled = false; pintaGuia(); }
+  });
+}
+
 // ---------- Objetos perdidos ----------
 // Los apuntan los monitores; una familia dice «Es nuestro» y, al entregarlo, el monitor lo quita de la lista.
 function vPerdidos() {
@@ -1313,8 +1435,8 @@ function vPerdidos() {
 }
 
 function vPlan() {
-  main.innerHTML = `<div id="tarj">${tarjetaTelefono()}${tarjetaAvisos()}</div><div id="plan"></div><section class="bloque perdidos" id="perd" hidden></section>`; montarTarjetaAvisos(); montarTarjetaTelefono();
-  apuntarme();
+  main.innerHTML = `<div id="tarj"><div id="guia"></div>${tarjetaTelefono()}${guiaHace() ? '' : tarjetaAvisos()}</div><div id="plan"></div><section class="bloque perdidos" id="perd" hidden></section>`; montarTarjetaAvisos(); montarTarjetaTelefono();
+  apuntarme(); pintaGuia();
   escuchar(B.oirPlan(p => { S.plan = p; if (!S.editando) pintaPlan(); }));
   vPerdidos();
 }
@@ -1411,7 +1533,7 @@ const vacioIlus = (t, titulo, texto) => `<div class="vacio">${ilus(t)}${titulo ?
 
 function lista(items, vacio, extra = () => '') {
   if (!items.length) return vacioIlus('grupo', 'Ningún grupo todavía', vacio);
-  return `<ul class="lista">${items.map(c => `<li><button data-id="${esc(c.id)}"><span class="av">${ini(c.nombre)}</span><b>${esc(c.nombre)}</b><em>${extra(c)}</em><small>${esc(c.ultimo || 'Sin mensajes todavía')}</small></button></li>`).join('')}</ul>`;
+  return `<ul class="lista">${items.map(c => `<li><button data-id="${esc(c.id)}"><span class="av">${ini(c.nombre)}</span><b>${esc(c.nombre)}</b><em>${extra(c)}</em><small>${esc(c.ultimo || 'Sin mensajes todavía')}</small>${nlHTML(c.id)}</button></li>`).join('')}</ul>`;
 }
 const abrirDesde = (items, sub) => main.querySelectorAll('.lista [data-id]').forEach(b => b.onclick = () => {
   const c = items.find(x => x.id === b.dataset.id); S.chat = { ruta: [sub.col, c.id], titulo: c.nombre, sub: sub.txt(c), codigo: c.codigo }; pintar();
@@ -1477,7 +1599,7 @@ function listaPrivados(items, vacio) {
   return `<ul class="lista">${items.map(c => {
     const yoMon = c.monitor === S.yo.uid, nombre = S.yo.rol !== 'monitor' ? c.monitorNombre : yoMon ? c.personaNombre : `${c.monitorNombre} → ${c.personaNombre}`;
     const etq = S.yo.rol !== 'monitor' ? 'Monitor' : c.personaRol === 'padre' ? 'Familia' : 'Alumno';
-    return `<li><button data-id="${esc(c.id)}"><span class="av">${ini(yoMon ? c.personaNombre : c.monitorNombre)}</span><b>${esc(nombre)}</b><em>${cuando(c.actualizado)}</em><small><span class="etq">${etq}</span> ${esc(c.ultimo || '')}</small></button></li>`; }).join('')}</ul>`;
+    return `<li><button data-id="${esc(c.id)}"><span class="av">${ini(yoMon ? c.personaNombre : c.monitorNombre)}</span><b>${esc(nombre)}</b><em>${cuando(c.actualizado)}</em><small><span class="etq">${etq}</span> ${esc(c.ultimo || '')}</small>${nlHTML(c.id)}</button></li>`; }).join('')}</ul>`;
 }
 
 function vMensajes() {
@@ -1536,6 +1658,9 @@ function vPrivados() {
 const EMOJIS = ['👍', '❤️', '😂', '😮', '👏', '🙏'];
 // Minutos que tiene cada uno para corregir o borrar su mensaje (el mismo número está en firestore.rules)
 const MIN_CORREGIR = 15;
+// Texto de un mensaje con las menciones resaltadas. menc: { uid: nombre }
+const textoMsg = m => Object.entries(m.menc || {}).sort((a, b) => b[1].length - a[1].length)
+  .reduce((t, [u, n]) => t.split(esc('@' + n)).join(`<span class="menc ${u === S.yo.uid ? 'yo' : ''}">@\u2060${esc(n)}</span>`), esc(m.texto));
 const reacHTML = m => {
   const g = new Map(); Object.entries(m.reac || {}).forEach(([u, r]) => { if (!g.has(r.e)) g.set(r.e, []); g.get(r.e).push(u); });
   return g.size ? `<div class="reacs">${EMOJIS.filter(e => g.has(e)).map(e => `<button type="button" data-quien="${esc(m.id)}" class="${g.get(e).includes(S.yo.uid) ? 'mia' : ''}" aria-label="${e}: ${g.get(e).length}. Ver quién">${e}<b>${g.get(e).length}</b></button>`).join('')}</div>` : '';
@@ -1547,13 +1672,18 @@ function vChat() {
     <div class="fijado" id="fij" hidden></div>
     <div class="msgs" id="msgs"></div>
     <div class="resp-barra" id="resp-b" hidden></div>
-    <form class="escribir" id="f-msg"><input id="m-txt" maxlength="1000" autocomplete="off" placeholder="Escribe un mensaje" aria-label="Mensaje"><button class="btn" aria-label="Enviar">${I.enviar}</button></form>
+    <div class="suger" id="sug" hidden></div>
+    <form class="escribir" id="f-msg"><input id="m-txt" maxlength="1000" autocomplete="off" placeholder="${c.ruta[0] === 'chats' ? 'Mensaje (@ para mencionar)' : 'Escribe un mensaje'}" aria-label="Mensaje"><button class="btn" aria-label="Enviar">${I.enviar}</button></form>
   </div>`;
   main.style.overflow = 'hidden';
   escuchar(() => { main.style.overflow = ''; });
   const v = $('#volver'); if (v) v.onclick = () => { S.chat = null; pintar(); };
   const box = $('#msgs');
-  let ms = [], resp = null, fijado = null, edita = null, cargado = false; const vistos = new Set();
+  let ms = [], resp = null, fijado = null, edita = null, cargado = false, linea = null; const vistos = new Set();
+  // Línea «Mensajes nuevos»: el primero que no había leído al abrir el chat
+  const leidoAlAbrir = c.nuevo ? null : leidoDe(c.ruta[1]), alAbrir = Date.now();
+  const leer = () => { const u = ms.filter(m => !m.pendiente && m.creado).at(-1); if (u && document.visibilityState === 'visible') marcarLeido(c.ruta[1], u.creado); };
+  document.addEventListener('visibilitychange', leer); escuchar(() => document.removeEventListener('visibilitychange', leer));
   const grupo = c.ruta[0] === 'chats', puedeFijar = grupo && S.yo.rol === 'monitor';
   const irA = id => { const o = box.querySelector(`[data-mid="${CSS.escape(id)}"]`); if (!o) return false; o.scrollIntoView({ behavior: 'smooth', block: 'center' }); o.classList.remove('brilla'); void o.offsetWidth; o.classList.add('brilla'); return true; };
   const aTiempo = m => m.autor === S.yo.uid && Date.now() - m.creado < MIN_CORREGIR * 60000 - 5000;
@@ -1591,15 +1721,34 @@ function vChat() {
       <div class="ops">${m.reac?.[S.yo.uid] ? '<button class="btn claro" id="r-quita">Quitar mi reacción</button>' : ''}<button class="btn claro" data-cierra>Cerrar</button></div>`);
     const b = d.querySelector('#r-quita'); if (b) b.onclick = () => { d.remove(); B.reaccionar(c.ruta, m.id, '').catch(x => alertar(msgErr(x))); };
   };
-  let pulso = 0, largo = false, px = 0, py = 0;
+  // Deslizar un mensaje hacia la derecha para responderlo (el borde izquierdo se deja para el «atrás» del móvil)
+  let des = null; const flecha = document.createElement('span'); flecha.id = 'flecha'; flecha.textContent = '↩'; flecha.setAttribute('aria-hidden', 'true'); box.parentNode.append(flecha);
+  const finDes = ok => {
+    if (!des) return; const { b, dx, id } = des; des = null; flecha.style.opacity = 0; flecha.classList.remove('ya');
+    b.classList.add('vuelve'); b.style.transform = ''; setTimeout(() => b.classList.remove('vuelve'), 240);
+    const m = ms.find(x => x.id === id); if (ok && dx >= 56 && m) responderA(m);
+  };
+  let pulso = 0, largo = false, px = 0, py = 0, cand = null;
   const suelta = () => clearTimeout(pulso);
   box.onpointerdown = e => {
-    largo = false; suelta(); const b = e.target.closest('.m'); if (!b || e.pointerType === 'mouse') return;
-    px = e.clientX; py = e.clientY;
+    largo = false; cand = null; suelta(); finDes(false); const b = e.target.closest('.m'); if (!b || e.pointerType === 'mouse') return;
+    px = e.clientX; py = e.clientY; const m = ms.find(x => x.id === b.dataset.mid); if (px > 24 && m && !m.pendiente) cand = b;
     pulso = setTimeout(() => { largo = true; navigator.vibrate?.(12); menu(b.dataset.mid); }, 450);
   };
-  box.onpointermove = e => { if (Math.hypot(e.clientX - px, e.clientY - py) > 10) suelta(); };
-  box.onpointerup = box.onpointercancel = box.onscroll = suelta;
+  box.onpointermove = e => {
+    const dx = e.clientX - px, dy = e.clientY - py;
+    if (Math.hypot(dx, dy) > 10) suelta();
+    if (!des && cand && !largo) { if (Math.abs(dy) > 12 || dx < -12) cand = null; else if (dx > 12 && dx > Math.abs(dy) * 1.5) { des = { b: cand, id: cand.dataset.mid, dx: 0 }; largo = true; } }
+    if (!des) return;
+    const d = Math.max(0, Math.min(80, dx - 12)), antes = des.dx; des.dx = d;
+    des.b.style.transform = `translateX(${d}px)`;
+    const r = des.b.getBoundingClientRect(), cr = box.parentNode.getBoundingClientRect();
+    flecha.style.top = r.top - cr.top + r.height / 2 - 17 + 'px'; flecha.style.opacity = Math.min(1, d / 50); flecha.classList.toggle('ya', d >= 56);
+    if (d >= 56 && antes < 56) navigator.vibrate?.(10);
+  };
+  box.onpointerup = () => { suelta(); cand = null; finDes(true); };
+  box.onpointercancel = () => { suelta(); cand = null; finDes(false); };
+  box.onscroll = suelta;
   box.oncontextmenu = e => { const b = e.target.closest('.m'); if (!b) return; e.preventDefault(); suelta(); menu(b.dataset.mid); };
   // El texto del fijado sale del mensaje mismo, por si su autor lo corrige; si lo ha borrado, deja de salir.
   const pintaFijado = () => {
@@ -1652,22 +1801,52 @@ function vChat() {
   escuchar(B.oirMensajes(c.ruta, xs => {
     ms = xs; if (xs.length) cargado = true; if (fijado) pintaFijado();
     const abajo = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
-    let dia = '', prev = '';
+    let dia = '', prev = '', aLinea = false;
+    if (!linea && leidoAlAbrir !== null && Date.now() - alAbrir < 3000) { linea = ms.find(m => m.creado >= leidoAlAbrir && m.autor !== S.yo.uid)?.id || null; aLinea = !!linea; }
     const citado = r => { const o = ms.find(x => x.id === r.id); return o ? o.texto : ms.length < 300 ? 'Mensaje borrado' : r.texto; };
     const primera = !vistos.size; let hayNuevo = primera;
     box.innerHTML = ms.length ? ms.map((m, i) => {
-      const d = diaTxt(m.creado), mio = m.autor === S.yo.uid, seguido = prev === m.autor && dia === d;
+      const d = diaTxt(m.creado), mio = m.autor === S.yo.uid, seguido = prev === m.autor && dia === d && m.id !== linea;
       const sig = ms[i + 1], ultimo = !sig || sig.autor !== m.autor || diaTxt(sig.creado) !== d;
       const nuevo = !primera && m.id && !vistos.has(m.id); if (m.id) vistos.add(m.id); if (nuevo) hayNuevo = true;
-      const sep = d !== dia ? `<span class="dia">${esc(d)}</span>` : '';
+      const sep = (d !== dia ? `<span class="dia">${esc(d)}</span>` : '') + (m.id && m.id === linea ? '<span class="linea-n" id="linea">Mensajes nuevos</span>' : '');
       dia = d; prev = m.autor;
-      const k = colorDe(m.autor), cls = `m ${mio ? 'mio' : k} ${seguido ? 'seguido' : ''} ${ultimo ? 'cola' : ''} ${nuevo ? 'recien' : ''}`;
-      const burbuja = `<div class="${cls}" data-mid="${esc(m.id || '')}">${!mio && !seguido ? `<span class="de">${esc(m.nombre)} <i>· ${esc(ROLES[m.rol]?.n || '')}</i></span>` : ''}${m.resp ? `<button type="button" class="cita" data-ir="${esc(m.resp.id)}" aria-label="Ver el mensaje al que responde"><b>${esc(m.resp.autor === S.yo.uid ? 'Tú' : m.resp.nombre)}</b><span>${esc(citado(m.resp))}</span></button>` : ''}<p>${esc(m.texto)}</p>${reacHTML(m)}<time>${m.id && !m.pendiente ? `<button class="x mas" data-mas="${esc(m.id)}" aria-label="Reaccionar y más opciones">☺</button><button class="x" data-resp="${esc(m.id)}" aria-label="Responder a este mensaje">Responder</button>` : ''}${S.yo.admin && m.id ? `<button class="x" data-borra="${esc(m.id)}" aria-label="Borrar mensaje">Borrar</button>` : ''}${m.pendiente ? '<span title="Se enviará al tener cobertura">⏳ </span>' : ''}${m.editado ? 'corregido · ' : ''}${hora(m.creado)}</time></div>`;
+      const k = colorDe(m.autor), cls = `m ${mio ? 'mio' : k} ${seguido ? 'seguido' : ''} ${ultimo ? 'cola' : ''} ${nuevo ? 'recien' : ''} ${m.menc?.[S.yo.uid] ? 'para-mi' : ''}`;
+      const burbuja = `<div class="${cls}" data-mid="${esc(m.id || '')}">${!mio && !seguido ? `<span class="de">${esc(m.nombre)} <i>· ${esc(ROLES[m.rol]?.n || '')}</i></span>` : ''}${m.resp ? `<button type="button" class="cita" data-ir="${esc(m.resp.id)}" aria-label="Ver el mensaje al que responde"><b>${esc(m.resp.autor === S.yo.uid ? 'Tú' : m.resp.nombre)}</b><span>${esc(citado(m.resp))}</span></button>` : ''}<p>${textoMsg(m)}</p>${reacHTML(m)}<time>${m.id && !m.pendiente ? `<button class="x mas" data-mas="${esc(m.id)}" aria-label="Reaccionar y más opciones">☺</button><button class="x" data-resp="${esc(m.id)}" aria-label="Responder a este mensaje">Responder</button>` : ''}${S.yo.admin && m.id ? `<button class="x" data-borra="${esc(m.id)}" aria-label="Borrar mensaje">Borrar</button>` : ''}${m.pendiente ? '<span title="Se enviará al tener cobertura">⏳ </span>' : ''}${m.editado ? 'corregido · ' : ''}${hora(m.creado)}</time></div>`;
       return sep + (mio ? burbuja : `<div class="fila ${seguido ? 'seguido' : ''} ${nuevo ? 'recien' : ''}"><span class="av-m ${k}" aria-hidden="true">${ultimo ? ini(m.nombre) : ''}</span>${burbuja}</div>`);
     }).join('') : `<div class="aviso">${ilus('mensajes')}<p>${c.nuevo ? `Escribe el primer mensaje a ${esc(c.titulo)}. Lo verá en su pestaña Mensajes y podrá contestarte.` : 'Aún no hay mensajes. ¡Escribe el primero!'}</p></div>`;
-    if (abajo || (hayNuevo && ms.at(-1)?.autor === S.yo.uid)) box.scrollTop = box.scrollHeight;
+    if (aLinea) { const l = $('#linea'); box.scrollTop = Math.max(0, l.offsetTop - box.offsetTop - 60); }
+    else if (abajo || (hayNuevo && ms.at(-1)?.autor === S.yo.uid)) box.scrollTop = box.scrollHeight;
+    leer();
   }));
-  box.scrollTop = box.scrollHeight;
+  if (!linea) box.scrollTop = box.scrollHeight;
+  // Menciones (grupos): al escribir @ salen los nombres. Un monitor ve a todas las familias del chat; una familia, a los monitores
+  // y a quien ya ha escrito (no puede ver la lista de miembros).
+  const gente = new Map(), menc = new Map(), sug = $('#sug'), campo = $('#m-txt');
+  let opciones = [];
+  const trozo = () => edita ? null : campo.value.slice(0, campo.selectionStart ?? campo.value.length).match(/(?:^|\s)@([\p{L}\p{N}ºª.\- ]{0,40})$/u);
+  const plano = t => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const pintaSug = () => {
+    const t = trozo(), q = t && plano(t[1]);
+    ms.forEach(m => gente.has(m.autor) || gente.set(m.autor, m.nombre));
+    opciones = t ? [...gente].filter(([u, n]) => n && u !== S.yo.uid && !menc.has(u) && plano(n).split(' ').some((_, i, a) => a.slice(i).join(' ').startsWith(q))).sort((a, b) => a[1].localeCompare(b[1], 'es')).slice(0, 8) : [];
+    sug.hidden = !opciones.length;
+    sug.innerHTML = opciones.map(([u, n]) => `<button type="button" data-m="${esc(u)}"><span class="av-m ${colorDe(u)}" aria-hidden="true">${ini(n)}</span>${esc(n)}</button>`).join('');
+  };
+  const menciona = u => {
+    const t = trozo(), n = gente.get(u); if (!t || !n || menc.size >= 10) return;
+    const fin = campo.selectionStart, ini0 = fin - t[1].length - 1, resto = campo.value.slice(fin);
+    campo.value = campo.value.slice(0, ini0) + '@' + n + ' ' + resto.replace(/^ /, ''); menc.set(u, n);
+    const pos = ini0 + n.length + 2; campo.focus(); campo.setSelectionRange(pos, pos); pintaSug();
+  };
+  if (grupo) {
+    const mete = xs => xs.forEach(x => gente.set(x.id, x.nombre));
+    if (S.yo.rol === 'monitor') { escuchar(B.oirMonitores(mete)); escuchar(B.oirMiembros(c.ruta[1], mete)); } else escuchar(B.oirContactos(mete));
+    campo.oninput = () => { menc.forEach((n, u) => { if (!campo.value.includes('@' + n)) menc.delete(u); }); pintaSug(); };
+    campo.onkeydown = e => { if (sug.hidden) return; if (e.key === 'Enter' && trozo()?.[1]) { e.preventDefault(); menciona(opciones[0][0]); } else if (e.key === 'Escape') sug.hidden = true; };
+    sug.onpointerdown = e => e.preventDefault();   // que no se cierre el teclado
+    sug.onclick = e => { const b = e.target.closest('[data-m]'); if (b) menciona(b.dataset.m); };
+  }
   $('#f-msg').onsubmit = async e => {
     e.preventDefault();
     const i = $('#m-txt'), t = i.value.trim(); if (!t) return;
@@ -1680,7 +1859,8 @@ function vChat() {
     }
     i.value = '';
     const r = resp; resp = null; pintaResp();
-    try { await B.enviar(c.ruta, t, c.nuevo, r); c.nuevo = null; } catch (x) { i.value = t; resp = r; pintaResp(); alertar(msgErr(x)); }
+    const mm = [...menc].filter(([, n]) => t.includes('@' + n)), mObj = mm.length ? Object.fromEntries(mm) : null; menc.clear(); sug.hidden = true;
+    try { await B.enviar(c.ruta, t, c.nuevo, r, mObj); c.nuevo = null; } catch (x) { i.value = t; resp = r; mm.forEach(([u, n]) => menc.set(u, n)); pintaResp(); alertar(msgErr(x)); }
   };
   if (matchMedia('(pointer:fine)').matches) $('#m-txt').focus();
 }
@@ -2112,7 +2292,7 @@ if ('serviceWorker' in navigator && isSecureContext) {
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (!recargada && navigator.serviceWorker.controller) { recargada = true; location.reload(); } });
 }
 // Comprueba si hay una versión publicada más nueva que la abierta (al abrir y al volver a la app) y, si la hay, recarga.
-const VERSION_APP = '2026-12-15-18';
+const VERSION_APP = '2026-12-15-19';
 async function mirarVersion() {
   try {
     const v = (await fetch('version.json', { cache: 'no-store' }).then(r => r.json())).v;
@@ -2200,7 +2380,7 @@ function verAvisos() {
       <p class="ayuda">Los avisos son de cada dispositivo: actívalos en cada móvil donde quieras recibirlos. Pueden tardar unos minutos en llegar.</p>
       <div class="botones">${on ? '<button class="btn claro" id="av-off">Desactivar</button>' : p !== 'denied' && p !== 'no' && !ios ? '<button class="btn" id="av-on">Activar avisos</button>' : ''}<button class="btn claro" id="av-x">Cerrar</button></div></div>`;
     d.querySelector('#av-x').onclick = () => d.remove();
-    const on1 = d.querySelector('#av-on'); if (on1) on1.onclick = async () => { on1.disabled = true; const r = await activarAvisos(); avisoResultado(r); $('#t-avisos')?.remove(); pinta(); };
+    const on1 = d.querySelector('#av-on'); if (on1) on1.onclick = async () => { on1.disabled = true; const r = await activarAvisos(); avisoResultado(r); $('#t-avisos')?.remove(); pinta(); pintaGuia(); };
     const off = d.querySelector('#av-off'); if (off) off.onclick = async () => { off.disabled = true; await desactivarAvisos(); pinta(); };
   };
   pinta(); d.onclick = e => { if (e.target === d) d.remove(); };
