@@ -168,13 +168,13 @@ header{transition:opacity .12s linear,transform .12s linear;position:relative;z-
 .nuevo p{margin:0;color:var(--mut);font-size:14px}
 
 /* Chat */
-.chat{display:grid;grid-template-rows:auto 1fr auto;height:100%}
+.chat{display:flex;flex-direction:column;height:100%}
 .chat-cab{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line);background:var(--bg)}
 .chat-cab .av{width:42px;height:42px;font-size:16px}
 .chat-cab b{display:block;font-weight:600}.chat-cab div span{display:block;font-size:13px;color:var(--mut)}
 .volver{border:0;background:var(--soft);border-radius:50%;width:44px;height:44px;display:grid;place-items:center;flex:none}
 .volver svg{width:22px;height:22px}
-.msgs{overflow-y:auto;padding:16px 14px;background:var(--soft);display:flex;flex-direction:column;gap:4px}
+.msgs{flex:1;min-height:0;overflow-y:auto;padding:16px 14px;background:var(--soft);display:flex;flex-direction:column;gap:4px}
 .dia{align-self:center;font-size:13px;color:var(--mut);background:var(--bg);border-radius:999px;padding:3px 12px;margin:10px 0 6px}
 .m{max-width:80%;align-self:flex-start;background:var(--card);border:1px solid var(--line);border-radius:18px 18px 18px 6px;padding:8px 12px 6px}
 .m.mio{align-self:flex-end;background:var(--blue);color:#fff;border-color:var(--blue);border-radius:18px 18px 6px 18px}
@@ -218,7 +218,7 @@ select{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:
 .dialogo p{margin:0 0 4px}
 nav button{position:relative}
 .badge{position:absolute;top:6px;left:calc(50% + 6px);background:#c62828;color:#fff;border-radius:999px;min-width:20px;height:20px;padding:0 6px;font-size:12px;font-weight:600;display:grid;place-items:center}
-.badge[hidden]{display:none}
+[hidden]{display:none!important}
 .enlace{border:0;background:none;color:var(--blue);text-decoration:underline;padding:0;font-size:inherit;cursor:pointer}
 .sol p{margin:6px 0 0;font-size:15px}
 .sol.atendida{opacity:.85}
@@ -362,6 +362,34 @@ nav.muchas button{font-size:9.5px;padding-left:0;padding-right:0;letter-spacing:
 .k2{--kb:light-dark(#ece9fd,#2b2560);--kf:light-dark(#534ab7,#c4beff)}.k3{--kb:light-dark(#fbe3ec,#4b1528);--kf:light-dark(#a8345e,#f4b3cb)}
 .k4{--kb:light-dark(#dcf3ea,#0b3b2f);--kf:light-dark(#0f6e56,#8fdcc0)}.k5{--kb:light-dark(#faeccf,#412402);--kf:light-dark(#8a5208,#f4c46a)}
 .k6{--kb:light-dark(#dfeefb,#0c2f52);--kf:light-dark(#185fa5,#9cc9f2)}.k7{--kb:light-dark(#efe9e1,#3a332b);--kf:light-dark(#6b5a45,#d8c8b2)}
+/* 95 · Reacciones */
+.reacs{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0 2px}
+.reacs button{display:inline-flex;align-items:center;gap:4px;border:1px solid rgba(1,156,223,.22);background:#fff;color:var(--ink);border-radius:999px;padding:2px 8px;min-height:28px;font-size:14px;line-height:1;cursor:pointer}
+.reacs button b{font-size:12px;font-weight:600}
+.reacs button.mia{background:#d9effc;border-color:var(--blue)}
+.m .x.mas{text-decoration:none;font-size:15px;line-height:1}
+.emojis{display:flex;justify-content:space-between;gap:4px;margin-bottom:12px}
+.emojis button{border:0;background:var(--soft);border-radius:50%;width:48px;height:48px;font-size:24px;line-height:1;padding:0;flex:0 1 48px;transition:transform .15s}
+.emojis button:active{transform:scale(1.25)}.emojis button.on{background:#cfeafa;box-shadow:inset 0 0 0 2px var(--blue)}
+.ops{display:grid;gap:8px}.ops .btn{width:100%}
+.trozo{color:var(--mut);font-size:14px;margin:0 0 12px!important;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+@media (pointer:coarse){.msgs .m{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}}
+/* 96 · Mensaje fijado */
+.fijado{display:flex;align-items:center;gap:6px;background:#eaf6fd;border-bottom:1px solid #cfe6f4;padding:6px 8px 6px 14px}
+.fijado[hidden]{display:none}
+.fijado .ir{flex:1;min-width:0;border:0;background:none;text-align:left;padding:4px 0;min-height:44px;color:var(--ink);font:inherit;cursor:pointer}
+.fijado .ir b{display:block;font-size:12px;color:var(--blue-d)}
+.fijado .ir span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:14px;line-height:1.35;overflow-wrap:anywhere}
+.fijado.todo .ir span{display:block;max-height:40vh;overflow-y:auto;white-space:pre-wrap}
+/* 92 · Equipos */
+.num-eq{display:flex;align-items:center;justify-content:center;gap:18px;margin:12px 0}
+.num-eq button{width:52px;height:52px;border-radius:50%;border:0;background:var(--soft);font-size:28px;line-height:1;color:var(--ink)}
+.num-eq button:disabled{opacity:.4}
+.num-eq output{font-family:Outfit,sans-serif;font-size:44px;font-weight:600;min-width:56px;text-align:center;line-height:1.1}
+.equipos{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:14px 0;max-height:42vh;overflow-y:auto}
+.equipos section{border-radius:14px;padding:10px 12px;background:var(--soft);border-top:5px solid var(--eq)}
+.equipos h3{margin:0 0 4px;font-size:16px;display:flex;justify-content:space-between}.equipos h3 small{font-weight:500;color:var(--mut)}
+.equipos ul{list-style:none;margin:0;padding:0;font-size:15px}.equipos li{padding:2px 0;overflow-wrap:anywhere}
 /* 83 · Ilustraciones */
 .vacio svg.ilus,.aviso svg.ilus{width:150px;height:120px;margin:0 auto 6px;display:block;animation:flota 3.2s ease-in-out infinite}
 .aviso svg.ilus{width:120px;height:96px}
@@ -526,6 +554,7 @@ function demoBackend() {
     asis: { [proxViernes()]: { 'lucia.martin': { nombre: 'Lucía Martín', va: true, por: 'alumno-demo', porNombre: 'Lucía Martín', porRol: 'alumno', actualizado: ahora - 60 * min },
       'hugo.sanz': { nombre: 'Hugo Sanz', va: false, por: 'p2', porNombre: 'Ana Ruiz', porRol: 'padre', actualizado: ahora - 90 * min } } },
     historial: {},
+    equipos: {},
     dispo: {},
     precep: { 'monitor-demo': { lista: [{ clave: 'lucia.martin', nombre: 'Lucía Martín' }, { clave: 'daniel.ortega', nombre: 'Daniel Ortega Ruiz' }],
       ninos: { 'lucia.martin': { nombre: 'Lucía Martín', meses: { [ymd(new Date()).slice(0, 7)]: true }, notas: [{ id: 'n1', texto: 'Va bien en clase; le preocupa el examen de mates.', fecha: ahora - 3 * 864e5 }] } } },
@@ -600,6 +629,11 @@ function demoBackend() {
     async estadisticas() { return { planes: Object.values(db.historial).sort((a, b) => a.fecha.localeCompare(b.fecha)), resp: JSON.parse(JSON.stringify(db.asis)) }; },
     oirMensajes: (ruta, cb) => oir(() => { const o = db[ruta[0]][ruta[1]]; if (o) conId(o.msgs); cb(o ? o.msgs.slice() : []); }),
     async borrarMensaje(ruta, id) { const o = db[ruta[0]][ruta[1]]; o.msgs = o.msgs.filter(m => m.id !== id); emit(); },
+    async reaccionar(ruta, id, e) { const m = db[ruta[0]][ruta[1]].msgs.find(x => x.id === id); if (!m) return; m.reac = { ...m.reac }; if (e) m.reac[yo.uid] = { e, n: yo.nombre }; else delete m.reac[yo.uid]; emit(); },
+    oirFijado: (id, cb) => oir(() => cb(db.chats[id]?.fijado || null)),
+    async fijar(id, f) { db.chats[id].fijado = f; emit(); },
+    oirEquipos: (fecha, cb) => oir(() => cb(db.equipos[fecha] || null)),
+    async guardarEquipos(fecha, grupos) { db.equipos[fecha] = { grupos, porNombre: yo.nombre }; emit(); },
     async borrarChat(id) { delete db.chats[id]; emit(); },
     oirUsuarios: cb => oir(() => cb(Object.entries(db.usuarios).map(([id, u]) => ({ id, ...u })))),
     async cambiarUsuario(id, c) { Object.assign(db.usuarios[id], c); emit(); },
@@ -761,6 +795,14 @@ async function firebaseBackend(cfg, adminUid) {
     },
     oirMensajes: (ruta, cb) => F.onSnapshot(F.query(F.collection(db, ...ruta, 'mensajes'), F.orderBy('creado'), F.limitToLast(300)), { includeMetadataChanges: true },
       s => cb(s.docs.map(d => { const x = datos(d); return { ...x, id: d.id, creado: ms(x.creado), pendiente: d.metadata.hasPendingWrites }; })), () => cb([])),
+    // Reacciones: reac.{uid} = { e: emoji, n: nombre } dentro del mensaje. Cada uno solo toca la suya (e vacío la quita).
+    reaccionar: (ruta, id, e) => alaCola(F.updateDoc(F.doc(db, ...ruta, 'mensajes', id), new F.FieldPath('reac', yo.uid), e ? { e, n: yo.nombre } : F.deleteField())),
+    // Mensaje fijado de un grupo: chats/{id}.fijado; solo lo cambian los monitores.
+    oirFijado: (id, cb) => F.onSnapshot(F.doc(db, 'chats', id), s => cb(s.data()?.fijado || null), () => cb(null)),
+    fijar: (id, f) => alaCola(F.updateDoc(F.doc(db, 'chats', id), { fijado: f || F.deleteField() })),
+    // Equipos del plan: equipos/{fecha}; solo los ven los monitores.
+    oirEquipos: (fecha, cb) => F.onSnapshot(F.doc(db, 'equipos', fecha), s => cb(s.exists() ? s.data() : null), () => cb(null)),
+    guardarEquipos: (fecha, grupos) => alaCola(F.setDoc(F.doc(db, 'equipos', fecha), { grupos, por: yo.uid, porNombre: yo.nombre, creado: F.serverTimestamp() })),
     borrarMensaje: (ruta, id) => F.deleteDoc(F.doc(db, ...ruta, 'mensajes', id)),
     async borrarChat(id, codigo) { const b = F.writeBatch(db); b.delete(F.doc(db, 'chats', id)); if (codigo) b.delete(F.doc(db, 'codigos', codigo)); await b.commit(); },
     oirUsuarios: cb => F.onSnapshot(F.collection(db, 'usuarios'), s => cb(s.docs.map(d => { const x = datos(d); return { id: d.id, ...x, creado: ms(x.creado) }; })), () => cb([])),
@@ -1143,9 +1185,11 @@ function pintaAsis() {
     el.innerHTML = `<h2>Asistencia</h2>
       <div class="cuenta-asis">${[['si', 'Van', van.length], ['no', 'No van', no.length], ['sin', 'Sin responder', sin.length]].map(([k, t, n]) => `<button data-fa="${k}" class="${AS.filtro === k ? 'on' : ''} t-${k}"><b>${n}</b>${t}</button>`).join('')}</div>
       ${filas.length ? `<div class="barra" aria-hidden="true"><i class="t-si" style="width:${van.length / filas.length * 100}%"></i><i class="t-no" style="width:${no.length / filas.length * 100}%"></i></div>` : ''}
+      <button class="btn claro" id="eq-abre" style="width:100%;margin-bottom:12px">🎲 Hacer equipos</button>
       ${AS.filtro ? '<button class="enlace" data-fa="" style="margin:0 0 8px">Ver todos</button>' : ''}
       ${AS.ninos === null ? '<p class="ayuda">Cargando…</p>' : vis.length ? vis.map(f => `<div class="nino"><div><b>${esc(f.n)}</b>${f.r ? `<small>${f.r.va ? 'Va' : 'No va'} · lo marcó ${esc(f.r.porNombre)}${f.r.pendiente ? ' · <span class="pend">⏳ sin enviar</span>' : ''}</small>` : '<small>Sin responder</small>'}</div>${botonesVa(f.k, f.n, f.r)}</div>`).join('') : '<p class="ayuda">Nadie en este apartado.</p>'}`;
     el.querySelectorAll('[data-fa]').forEach(b => b.onclick = () => { AS.filtro = AS.filtro === b.dataset.fa ? '' : b.dataset.fa; pintaAsis(); });
+    $('#eq-abre').onclick = verEquipos;
   }
   el.querySelectorAll('[data-va]').forEach(b => b.onclick = async () => {
     const va = b.dataset.va === '1';
@@ -1155,6 +1199,54 @@ function pintaAsis() {
       await B.marcar(AS.fecha, b.dataset.k, b.dataset.n, va);
     } catch (x) { alertar(msgErr(x)); pintaAsis(); }
   });
+}
+
+// ---------- Equipos al azar (solo monitores) ----------
+// Reparte a los niños marcados como «Va» en el número de equipos que elija el monitor. Se guardan con el plan y los ven todos los monitores.
+const EQ = [['Rojo', '#d93636'], ['Azul', '#019cdf'], ['Verde', '#1f9d55'], ['Amarillo', '#f2b705'], ['Morado', '#7a4fd0'], ['Naranja', '#f07818'], ['Rosa', '#e0559a'], ['Turquesa', '#12a5a0'], ['Marrón', '#8a5a34'], ['Gris', '#6b7a86']];
+function verEquipos() {
+  const fecha = AS.fecha, d = document.createElement('div'); d.className = 'velo';
+  let eq = null, num = 0;
+  const van = () => Object.entries(AS.resp).filter(([, r]) => r.va === true).map(([k, r]) => ({ k, n: AS.ninos?.get(k) || r.nombre }));
+  d.innerHTML = `<div class="dialogo" role="dialog" aria-modal="true" aria-label="Hacer equipos"><h2 style="font-size:22px;margin-bottom:4px">Hacer equipos</h2><p class="ayuda" id="eq-n"></p>
+    <div id="eq-que"><p style="text-align:center;margin-top:12px;font-weight:500">¿Cuántos grupos?</p><div class="num-eq"><button id="eq-menos" aria-label="Un grupo menos">−</button><output id="eq-num" aria-live="polite"></output><button id="eq-mas" aria-label="Un grupo más">+</button></div>
+    <p class="ayuda" id="eq-tam" style="text-align:center"></p></div>
+    <div id="eq-lista"></div><p class="error" id="eq-err" role="alert"></p>
+    <div class="ops"><button class="btn" id="eq-ya"></button><button class="btn claro" id="eq-copia">Copiar los equipos</button><button class="btn claro" id="eq-x">Cerrar</button></div></div>`;
+  const q = x => d.querySelector(x);
+  const pinta = () => {
+    const v = van(), max = Math.min(EQ.length, v.length);
+    num = Math.max(2, Math.min(num || eq?.grupos.length || 2, Math.max(2, max)));
+    q('#eq-n').textContent = v.length < 2 ? 'Hacen falta al menos 2 niños marcados como «Va».' : `Se reparten al azar los ${v.length} niños que van.`;
+    q('#eq-que').hidden = q('#eq-ya').hidden = v.length < 2;
+    q('#eq-num').textContent = num; q('#eq-menos').disabled = num <= 2; q('#eq-mas').disabled = num >= max;
+    const b = Math.floor(v.length / num), r = v.length % num, nin = x => `${x} ${x === 1 ? 'niño' : 'niños'}`;
+    q('#eq-tam').textContent = r ? `${r} de ${nin(b + 1)} y ${num - r} de ${nin(b)}` : `${num} grupos de ${nin(b)}`;
+    q('#eq-ya').textContent = eq ? 'Repartir otra vez' : 'Repartir al azar';
+    q('#eq-copia').hidden = !eq;
+    const en = new Set((eq?.grupos || []).flatMap(g => g.ninos.map(x => x.k))), cambia = eq && (v.length !== en.size || v.some(x => !en.has(x.k)));
+    q('#eq-lista').innerHTML = eq ? `${cambia ? '<p class="ayuda" style="color:#b26a00">Ha cambiado quién va desde que se hicieron estos equipos. Repártelos otra vez para incluir los cambios.</p>' : ''}<div class="equipos">${eq.grupos.map((g, i) => `<section style="--eq:${EQ[i % EQ.length][1]}"><h3>${EQ[i % EQ.length][0]} <small>${g.ninos.length}</small></h3><ul>${g.ninos.map(x => `<li>${esc(x.n)}</li>`).join('')}</ul></section>`).join('')}</div>` : '';
+  };
+  q('#eq-menos').onclick = () => { num--; pinta(); };
+  q('#eq-mas').onclick = () => { num++; pinta(); };
+  q('#eq-ya').onclick = async () => {
+    const v = van(), n = num; for (let i = v.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [v[i], v[j]] = [v[j], v[i]]; }
+    const grupos = Array.from({ length: n }, (_, i) => ({ ninos: v.filter((_, j) => j % n === i).sort((a, b) => a.n.localeCompare(b.n, 'es')) }));
+    q('#eq-err').textContent = ''; q('#eq-ya').disabled = true;
+    try { await B.guardarEquipos(fecha, grupos); } catch (x) { q('#eq-err').textContent = msgErr(x); }
+    q('#eq-ya').disabled = false;
+  };
+  q('#eq-copia').onclick = async e => {
+    const t = eq.grupos.map((g, i) => `Equipo ${EQ[i % EQ.length][0].toLowerCase()}: ${g.ninos.map(x => x.n).join(', ')}`).join('\n');
+    try { await navigator.clipboard.writeText(t); e.target.textContent = 'Copiado'; } catch { e.target.textContent = 'No se ha podido copiar'; }
+    setTimeout(() => { e.target.textContent = 'Copiar los equipos'; }, 1600);
+  };
+  document.body.append(d);
+  const fin = B.oirEquipos(fecha, x => { eq = x; pinta(); });
+  pinta();
+  const cerrar = () => { fin(); d.remove(); };
+  q('#eq-x').onclick = cerrar; d.onclick = e => { if (e.target === d) cerrar(); };
+  escuchar(() => d.isConnected && cerrar());
 }
 
 function vPlan() {
@@ -1358,10 +1450,17 @@ function vPrivados() {
   };
 }
 
+// Reacciones: tienen que ser las mismas que en firestore.rules
+const EMOJIS = ['👍', '❤️', '😂', '😮', '👏', '🙏'];
+const reacHTML = m => {
+  const g = new Map(); Object.entries(m.reac || {}).forEach(([u, r]) => { if (!g.has(r.e)) g.set(r.e, []); g.get(r.e).push(u); });
+  return g.size ? `<div class="reacs">${EMOJIS.filter(e => g.has(e)).map(e => `<button type="button" data-quien="${esc(m.id)}" class="${g.get(e).includes(S.yo.uid) ? 'mia' : ''}" aria-label="${e}: ${g.get(e).length}. Ver quién">${e}<b>${g.get(e).length}</b></button>`).join('')}</div>` : '';
+};
 function vChat() {
   const c = S.chat;
   main.innerHTML = `<div class="chat">
     <div class="chat-cab">${c.fijo ? '' : `<button class="volver" id="volver" aria-label="Volver">${I.atras}</button>`}<span class="av">${ini(c.titulo)}</span><div style="flex:1"><b>${esc(c.titulo)}</b><span>${esc(c.sub || '')}</span></div>${S.yo.rol === 'monitor' && c.ruta[0] === 'chats' ? `<button class="volver" id="ver-fam" aria-label="Familias y teléfonos" title="Familias y teléfonos">${I.grupo}</button>` : ''}${S.yo.admin && c.ruta[0] === 'chats' ? `<button class="volver" id="borrar-chat" aria-label="Borrar este chat" title="Borrar este chat">${I.borrar}</button>` : ''}</div>
+    <div class="fijado" id="fij" hidden></div>
     <div class="msgs" id="msgs"></div>
     <div class="resp-barra" id="resp-b" hidden></div>
     <form class="escribir" id="f-msg"><input id="m-txt" maxlength="1000" autocomplete="off" placeholder="Escribe un mensaje" aria-label="Mensaje"><button class="btn" aria-label="Enviar">${I.enviar}</button></form>
@@ -1370,7 +1469,53 @@ function vChat() {
   escuchar(() => { main.style.overflow = ''; });
   const v = $('#volver'); if (v) v.onclick = () => { S.chat = null; pintar(); };
   const box = $('#msgs');
-  let ms = [], resp = null; const vistos = new Set();
+  let ms = [], resp = null, fijado = null; const vistos = new Set();
+  const grupo = c.ruta[0] === 'chats', puedeFijar = grupo && S.yo.rol === 'monitor';
+  const irA = id => { const o = box.querySelector(`[data-mid="${CSS.escape(id)}"]`); if (!o) return false; o.scrollIntoView({ behavior: 'smooth', block: 'center' }); o.classList.remove('brilla'); void o.offsetWidth; o.classList.add('brilla'); return true; };
+  const responderA = m => { resp = { id: m.id, autor: m.autor, nombre: m.nombre, texto: m.texto.replace(/\s+/g, ' ').slice(0, 120) }; pintaResp(); $('#m-txt').focus(); };
+  const ventana = (titulo, html) => {
+    const d = document.createElement('div'); d.className = 'velo'; d.innerHTML = `<div class="dialogo" role="dialog" aria-modal="true" aria-label="${titulo}">${html}</div>`;
+    d.onclick = e => { if (e.target === d || e.target.closest('[data-cierra]')) d.remove(); };
+    document.body.append(d); escuchar(() => d.remove()); return d;
+  };
+  // Menú de un mensaje: se abre manteniéndolo pulsado, con el botón derecho o con el botón ☺
+  const menu = id => {
+    const m = ms.find(x => x.id === id); if (!m || m.pendiente || document.querySelector('.velo')) return;
+    const mia = m.reac?.[S.yo.uid]?.e, esFijo = fijado?.id === m.id;
+    const d = ventana('Opciones del mensaje', `<p class="trozo">${esc(m.texto)}</p><div class="emojis" role="group" aria-label="Reaccionar">${EMOJIS.map(e => `<button data-e="${e}" class="${e === mia ? 'on' : ''}" aria-label="${e === mia ? 'Quitar' : 'Reaccionar con'} ${e}">${e}</button>`).join('')}</div>
+      <div class="ops"><button class="btn claro" data-op="resp">Responder</button><button class="btn claro" data-op="copia">Copiar el texto</button>${puedeFijar ? `<button class="btn claro" data-op="fija">${esFijo ? 'Quitar de fijado' : '📌 Fijar arriba del grupo'}</button>` : ''}<button class="btn claro" data-cierra>Cerrar</button></div>`);
+    d.querySelectorAll('[data-e]').forEach(b => b.onclick = () => { d.remove(); B.reaccionar(c.ruta, m.id, b.dataset.e === mia ? '' : b.dataset.e).catch(x => alertar(msgErr(x))); });
+    d.querySelectorAll('[data-op]').forEach(b => b.onclick = () => {
+      d.remove();
+      if (b.dataset.op === 'resp') responderA(m);
+      else if (b.dataset.op === 'copia') navigator.clipboard.writeText(m.texto).catch(() => alertar('No se ha podido copiar.'));
+      else B.fijar(c.ruta[1], esFijo ? null : { id: m.id, nombre: m.nombre, texto: m.texto }).catch(x => alertar(msgErr(x)));
+    });
+  };
+  const quien = id => {
+    const m = ms.find(x => x.id === id); if (!m) return;
+    const d = ventana('Reacciones', `<h2 style="font-size:22px;margin-bottom:4px">Reacciones</h2><ul class="miembros">${Object.entries(m.reac || {}).map(([u, r]) => `<li><b>${u === S.yo.uid ? 'Tú' : esc(r.n)}</b><span style="font-size:20px">${esc(r.e)}</span></li>`).join('')}</ul>
+      <div class="ops">${m.reac?.[S.yo.uid] ? '<button class="btn claro" id="r-quita">Quitar mi reacción</button>' : ''}<button class="btn claro" data-cierra>Cerrar</button></div>`);
+    const b = d.querySelector('#r-quita'); if (b) b.onclick = () => { d.remove(); B.reaccionar(c.ruta, m.id, '').catch(x => alertar(msgErr(x))); };
+  };
+  let pulso = 0, largo = false, px = 0, py = 0;
+  const suelta = () => clearTimeout(pulso);
+  box.onpointerdown = e => {
+    largo = false; suelta(); const b = e.target.closest('.m'); if (!b || e.pointerType === 'mouse') return;
+    px = e.clientX; py = e.clientY;
+    pulso = setTimeout(() => { largo = true; navigator.vibrate?.(12); menu(b.dataset.mid); }, 450);
+  };
+  box.onpointermove = e => { if (Math.hypot(e.clientX - px, e.clientY - py) > 10) suelta(); };
+  box.onpointerup = box.onpointercancel = box.onscroll = suelta;
+  box.oncontextmenu = e => { const b = e.target.closest('.m'); if (!b) return; e.preventDefault(); suelta(); menu(b.dataset.mid); };
+  if (grupo) escuchar(B.oirFijado(c.ruta[1], f => {
+    fijado = f; const el = $('#fij'); if (!el) return;
+    el.hidden = !f; el.classList.remove('todo');
+    el.innerHTML = f ? `<button type="button" class="ir"><b>📌 Mensaje fijado · ${esc(f.nombre)}</b><span>${esc(f.texto)}</span></button>${puedeFijar ? '<button type="button" class="volver" aria-label="Quitar el mensaje fijado">×</button>' : ''}` : '';
+    if (!f) return;
+    el.querySelector('.ir').onclick = () => { if (!irA(f.id)) el.classList.toggle('todo'); };   // si ya no está cargado, se abre aquí entero
+    const x = el.querySelector('.volver'); if (x) x.onclick = () => confirmar('¿Quitar el mensaje fijado? Seguirá en el chat.', 'Quitar', () => B.fijar(c.ruta[1], null));
+  }));
   const pintaResp = () => {
     const rb = $('#resp-b'); if (!rb) return;
     rb.hidden = !resp;
@@ -1378,13 +1523,16 @@ function vChat() {
     const x = $('#resp-x'); if (x) x.onclick = () => { resp = null; pintaResp(); };
   };
   box.onclick = async e => {
+    if (largo) { largo = false; return; }
+    const mas = e.target.closest('[data-mas]'); if (mas) return menu(mas.dataset.mas);
+    const qn = e.target.closest('[data-quien]'); if (qn) return quien(qn.dataset.quien);
     const r = e.target.closest('[data-resp]');
-    if (r) { const m = ms.find(x => x.id === r.dataset.resp); if (!m) return; resp = { id: m.id, autor: m.autor, nombre: m.nombre, texto: m.texto.replace(/\s+/g, ' ').slice(0, 120) }; pintaResp(); $('#m-txt').focus(); return; }
+    if (r) { const m = ms.find(x => x.id === r.dataset.resp); if (m) responderA(m); return; }
     const ir = e.target.closest('[data-ir]');
-    if (ir) { const o = box.querySelector(`[data-mid="${CSS.escape(ir.dataset.ir)}"]`); if (!o) return alertar('Ese mensaje ya no está en el chat.'); o.scrollIntoView({ behavior: 'smooth', block: 'center' }); o.classList.remove('brilla'); void o.offsetWidth; o.classList.add('brilla'); return; }
+    if (ir) { if (!irA(ir.dataset.ir)) alertar('Ese mensaje ya no está en el chat.'); return; }
     const b = e.target.closest('[data-borra]'); if (!b) return;
     if (b.dataset.ok !== '1') { b.dataset.ok = '1'; b.textContent = '¿Seguro?'; return; }
-    try { await B.borrarMensaje(c.ruta, b.dataset.borra); } catch (x) { alertar(msgErr(x)); } };
+    try { await B.borrarMensaje(c.ruta, b.dataset.borra); if (fijado?.id === b.dataset.borra) await B.fijar(c.ruta[1], null); } catch (x) { alertar(msgErr(x)); } };
   const vf = $('#ver-fam');
   if (vf) vf.onclick = () => {
     const d = document.createElement('div'); d.className = 'velo';
@@ -1403,18 +1551,18 @@ function vChat() {
     ms = xs;
     const abajo = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
     let dia = '', prev = '';
-    const primera = !vistos.size;
+    const primera = !vistos.size; let hayNuevo = primera;
     box.innerHTML = ms.length ? ms.map((m, i) => {
       const d = diaTxt(m.creado), mio = m.autor === S.yo.uid, seguido = prev === m.autor && dia === d;
       const sig = ms[i + 1], ultimo = !sig || sig.autor !== m.autor || diaTxt(sig.creado) !== d;
-      const nuevo = !primera && m.id && !vistos.has(m.id); if (m.id) vistos.add(m.id);
+      const nuevo = !primera && m.id && !vistos.has(m.id); if (m.id) vistos.add(m.id); if (nuevo) hayNuevo = true;
       const sep = d !== dia ? `<span class="dia">${esc(d)}</span>` : '';
       dia = d; prev = m.autor;
       const k = colorDe(m.autor), cls = `m ${mio ? 'mio' : k} ${seguido ? 'seguido' : ''} ${ultimo ? 'cola' : ''} ${nuevo ? 'recien' : ''}`;
-      const burbuja = `<div class="${cls}" data-mid="${esc(m.id || '')}">${!mio && !seguido ? `<span class="de">${esc(m.nombre)} <i>· ${esc(ROLES[m.rol]?.n || '')}</i></span>` : ''}${m.resp ? `<button type="button" class="cita" data-ir="${esc(m.resp.id)}" aria-label="Ver el mensaje al que responde"><b>${esc(m.resp.autor === S.yo.uid ? 'Tú' : m.resp.nombre)}</b><span>${esc(m.resp.texto)}</span></button>` : ''}<p>${esc(m.texto)}</p><time>${m.id && !m.pendiente ? `<button class="x" data-resp="${esc(m.id)}" aria-label="Responder a este mensaje">Responder</button>` : ''}${S.yo.admin && m.id ? `<button class="x" data-borra="${esc(m.id)}" aria-label="Borrar mensaje">Borrar</button>` : ''}${m.pendiente ? '<span title="Se enviará al tener cobertura">⏳ </span>' : ''}${hora(m.creado)}</time></div>`;
+      const burbuja = `<div class="${cls}" data-mid="${esc(m.id || '')}">${!mio && !seguido ? `<span class="de">${esc(m.nombre)} <i>· ${esc(ROLES[m.rol]?.n || '')}</i></span>` : ''}${m.resp ? `<button type="button" class="cita" data-ir="${esc(m.resp.id)}" aria-label="Ver el mensaje al que responde"><b>${esc(m.resp.autor === S.yo.uid ? 'Tú' : m.resp.nombre)}</b><span>${esc(m.resp.texto)}</span></button>` : ''}<p>${esc(m.texto)}</p>${reacHTML(m)}<time>${m.id && !m.pendiente ? `<button class="x mas" data-mas="${esc(m.id)}" aria-label="Reaccionar y más opciones">☺</button><button class="x" data-resp="${esc(m.id)}" aria-label="Responder a este mensaje">Responder</button>` : ''}${S.yo.admin && m.id ? `<button class="x" data-borra="${esc(m.id)}" aria-label="Borrar mensaje">Borrar</button>` : ''}${m.pendiente ? '<span title="Se enviará al tener cobertura">⏳ </span>' : ''}${hora(m.creado)}</time></div>`;
       return sep + (mio ? burbuja : `<div class="fila ${seguido ? 'seguido' : ''} ${nuevo ? 'recien' : ''}"><span class="av-m ${k}" aria-hidden="true">${ultimo ? ini(m.nombre) : ''}</span>${burbuja}</div>`);
     }).join('') : `<div class="aviso">${ilus('mensajes')}<p>${c.nuevo ? `Escribe el primer mensaje a ${esc(c.titulo)}. Lo verá en su pestaña Mensajes y podrá contestarte.` : 'Aún no hay mensajes. ¡Escribe el primero!'}</p></div>`;
-    if (abajo || ms.at(-1)?.autor === S.yo.uid) box.scrollTop = box.scrollHeight;
+    if (abajo || (hayNuevo && ms.at(-1)?.autor === S.yo.uid)) box.scrollTop = box.scrollHeight;
   }));
   box.scrollTop = box.scrollHeight;
   $('#f-msg').onsubmit = async e => {
@@ -1854,7 +2002,7 @@ if ('serviceWorker' in navigator && isSecureContext) {
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (!recargada && navigator.serviceWorker.controller) { recargada = true; location.reload(); } });
 }
 // Comprueba si hay una versión publicada más nueva que la abierta (al abrir y al volver a la app) y, si la hay, recarga.
-const VERSION_APP = '2026-12-15-16';
+const VERSION_APP = '2026-12-15-17';
 async function mirarVersion() {
   try {
     const v = (await fetch('version.json', { cache: 'no-store' }).then(r => r.json())).v;

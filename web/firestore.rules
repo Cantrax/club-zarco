@@ -22,6 +22,17 @@ service cloud.firestore {
         && nuevo().creado == request.time;
     }
 
+    // Reaccionar a un mensaje: solo se cambia «reac» y, dentro, solo la reacción propia (ponerla, cambiarla o quitarla).
+    function reaccionValida() {
+      return nuevo().diff(resource.data).affectedKeys().hasOnly(['reac'])
+        && nuevo().reac is map
+        && nuevo().reac.diff(resource.data.get('reac', {})).affectedKeys().hasOnly([request.auth.uid])
+        && (!(request.auth.uid in nuevo().reac)
+            || (nuevo().reac[request.auth.uid].keys().hasOnly(['e', 'n'])
+                && nuevo().reac[request.auth.uid].e in ['👍', '❤️', '😂', '😮', '👏', '🙏']
+                && nuevo().reac[request.auth.uid].n is string && nuevo().reac[request.auth.uid].n.size() <= 80));
+    }
+
     // Cada usuario lee y escribe su propio perfil; el administrador, todos.
     // Para ser monitor hace falta un código de un solo uso de la colección codigoMonitor, que se gasta en la misma operación.
     // Los padres tienen que dar un teléfono y al menos un hijo (hijos: nombres; hijosClaves: "nombre.apellido" de cada uno).
@@ -111,6 +122,13 @@ service cloud.firestore {
       allow delete: if esAdmin();
     }
 
+    // Equipos al azar de cada plan: solo los monitores.
+    match /equipos/{fecha} {
+      allow read, delete: if esMonitor();
+      allow create, update: if esMonitor() && nuevo().keys().hasOnly(['grupos', 'por', 'porNombre', 'creado'])
+        && nuevo().grupos is list && nuevo().grupos.size() >= 2 && nuevo().grupos.size() <= 10 && nuevo().por == request.auth.uid;
+    }
+
     // Copia de cada plan por fecha, para las estadísticas.
     match /planesHistorial/{fecha} {
       allow read, write: if esMonitor();
@@ -186,6 +204,7 @@ service cloud.firestore {
         // getAfter: el primer mensaje se manda a la vez que se crea el chat.
         allow create: if dentro() && dentroDe(getAfter(/databases/$(database)/documents/privados/$(id)).data) && mensajeValido()
           && getAfter(/databases/$(database)/documents/privados/$(id)).data.get('personaRol', '') == 'padre';
+        allow update: if dentro() && activo() && dentroDe(chat()) && reaccionValida();
         allow delete: if esAdmin();
       }
     }
@@ -219,6 +238,7 @@ service cloud.firestore {
       match /mensajes/{m} {
         allow read: if esMonitor() || miembro();
         allow create: if (esMonitor() || miembro()) && mensajeValido();
+        allow update: if (esMonitor() || miembro()) && reaccionValida();
         allow delete: if esAdmin();
       }
     }
