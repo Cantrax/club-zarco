@@ -61,9 +61,9 @@ Pestaña **Preceptuados** (solo monitores). Cada monitor:
 - En la tabla marca, mes a mes del curso (septiembre a junio), si ya ha tenido la preceptuación con cada uno. Arriba de cada mes sale cuántos lleva (p. ej. 3/5); el mes actual está resaltado. Con ‹ › se cambia de curso.
 - En **Notas**, debajo de cada nombre, apunta de qué han hablado (con fecha); se pueden borrar.
 
-Solo lo ve ese monitor. El administrador puede ver los de cualquier monitor («Ver los de…»), sin cambiarlos.
+**Las notas solo las ve el monitor que las escribe**, ni siquiera el administrador (lo impiden las reglas de Firebase). El administrador puede ver la lista y los meses de cualquier monitor («Ver los de…»), sin cambiarlos. Quien tenga acceso a la consola de Firebase sí podría abrir la base de datos.
 
-Cada alumno solo puede ser preceptuado de **un monitor**. Al elegir alumnos, los que ya tiene otro salen con «Ya está con …» y, si se intenta marcar, sale un aviso y no deja cogerlo (también lo impiden las reglas de Firebase). El registro de quién tiene a cada alumno está en `asignacionPrecep/{clave}`: los monitores solo ven ahí el nombre del alumno y de su monitor, nunca las notas ni los meses. Se guarda en `preceptuacion/{uid}` (la lista) y `preceptuacion/{uid}/ninos/{clave}` (meses y notas).
+Cada alumno solo puede ser preceptuado de **un monitor**. Al elegir alumnos, los que ya tiene otro salen con «Ya está con …» y, si se intenta marcar, sale un aviso y no deja cogerlo (también lo impiden las reglas de Firebase). El registro de quién tiene a cada alumno está en `asignacionPrecep/{clave}`: los monitores solo ven ahí el nombre del alumno y de su monitor, nunca las notas ni los meses. Se guarda en `preceptuacion/{uid}` (la lista), `preceptuacion/{uid}/meses/{clave}` (los meses) y `preceptuacion/{uid}/ninos/{clave}` (las notas). Los meses antiguos, que estaban con las notas, se pasan solos cuando el monitor abre la pestaña.
 
 ## Estadísticas (administrador)
 
@@ -139,7 +139,7 @@ Los padres dan su teléfono al crear la cuenta. Los monitores lo ven en cada cha
 ## Pasar un preceptuado a otro monitor
 
 - Solo el administrador: en Preceptuados, debajo del nombre del alumno, «Pasar a otro monitor».
-- Se elige el nuevo monitor y si se le pasan también las notas y los meses marcados (si no, empieza de cero y las notas se borran).
+- Se elige el nuevo monitor y si se le pasan también los meses marcados. Las notas no se pasan: se borran.
 - El monitor anterior deja de verlo y el alumno queda asignado al nuevo.
 
 ## Responder a un mensaje

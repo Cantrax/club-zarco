@@ -677,7 +677,7 @@ function demoBackend() {
     dispo: {},
     precep: { 'monitor-demo': { lista: [{ clave: 'lucia.martin', nombre: 'Lucía Martín' }, { clave: 'daniel.ortega', nombre: 'Daniel Ortega Ruiz' }],
       ninos: { 'lucia.martin': { nombre: 'Lucía Martín', meses: { [ymd(new Date()).slice(0, 7)]: true }, notas: [{ id: 'n1', texto: 'Va bien en clase; le preocupa el examen de mates.', fecha: ahora - 3 * 864e5 }] } } },
-      m2: { lista: [{ clave: 'hugo.sanz', nombre: 'Hugo Sanz' }], ninos: {} } },
+      m2: { lista: [{ clave: 'hugo.sanz', nombre: 'Hugo Sanz' }], ninos: { 'hugo.sanz': { nombre: 'Hugo Sanz', meses: { [ymd(new Date()).slice(0, 7)]: true }, notas: [{ id: 'n2', texto: 'Nota privada de Pablo.', fecha: ahora - 5 * 864e5 }] } } } },
     miembros: { c1: { 'padre-demo': { nombre: 'Javier López', telefono: '611 222 333' }, p2: { nombre: 'Ana Ruiz', telefono: '622 444 555' } } }
   };
   // Historial de prueba: los 8 viernes anteriores con respuestas inventadas.
@@ -725,7 +725,7 @@ function demoBackend() {
     async salir() { yo = null; cbU(null); },
     oirPlan: cb => oir(() => cb(db.plan)),
     async guardarPlan(p) { db.plan = p; db.historial[p.fecha] = { fecha: p.fecha, titulo: p.titulo, lugar: p.lugar }; emit(); },
-    oirPrecep: (uid, cb) => oir(() => { const p = db.precep[uid] || { lista: [], ninos: {} }; cb({ lista: [...p.lista], ninos: JSON.parse(JSON.stringify(p.ninos)) }); }),
+    oirPrecep: (uid, cb) => oir(() => { const p = db.precep[uid] || { lista: [], ninos: {} }; const ninos = JSON.parse(JSON.stringify(p.ninos)); if (uid !== yo.uid) Object.values(ninos).forEach(n => delete n.notas); cb({ lista: [...p.lista], ninos }); }),
     async guardarPrecep(lista) {
       for (const [uid, p] of Object.entries(db.precep)) if (uid !== yo.uid) { const x = lista.find(a => p.lista.some(b => b.clave === a.clave)); if (x) throw { mensaje: yaCogido(x.nombre, db.usuarios[uid]?.nombre) }; }
       (db.precep[yo.uid] ||= { lista: [], ninos: {} }).lista = lista; emit();
@@ -735,11 +735,11 @@ function demoBackend() {
     async marcarMes(clave, nombre, mes, v) { const p = (db.precep[yo.uid] ||= { lista: [], ninos: {} }), n = (p.ninos[clave] ||= { nombre, meses: {}, notas: [] }); (n.meses ||= {})[mes] = v; emit(); },
     async nuevaNota(clave, nombre, texto) { const p = (db.precep[yo.uid] ||= { lista: [], ninos: {} }), n = (p.ninos[clave] ||= { nombre, meses: {}, notas: [] }); (n.notas ||= []).push({ id: 'n' + Date.now(), texto, fecha: Date.now() }); emit(); },
     async borrarNota(clave, nota) { const n = db.precep[yo.uid]?.ninos[clave]; if (n) n.notas = n.notas.filter(x => x.id !== nota.id); emit(); },
-    async traspasarPrecep({ clave, nombre, de, a, aNombre, conNotas }) {
+    async traspasarPrecep({ clave, nombre, de, a, aNombre, conMeses }) {
       const src = (db.precep[de] ||= { lista: [], ninos: {} }), dst = (db.precep[a] ||= { lista: [], ninos: {} }), f = src.ninos[clave];
       src.lista = src.lista.filter(x => x.clave !== clave); delete src.ninos[clave];
       if (!dst.lista.some(x => x.clave === clave)) dst.lista.push({ clave, nombre });
-      if (conNotas && f) { const g = dst.ninos[clave] || { nombre, meses: {}, notas: [] }; dst.ninos[clave] = { nombre, meses: { ...g.meses, ...f.meses }, notas: [...(g.notas || []), ...(f.notas || [])].slice(-300) }; }
+      if (conMeses && f) { const g = dst.ninos[clave] || { nombre, meses: {}, notas: [] }; dst.ninos[clave] = { ...g, nombre, meses: { ...g.meses, ...f.meses } }; }
       emit();
     },
     oirMonitores: cb => oir(() => cb(Object.entries(db.usuarios).filter(([, u]) => u.rol === 'monitor' && !u.bloqueado).map(([id, u]) => ({ id, nombre: u.nombre })))),
@@ -870,14 +870,34 @@ async function firebaseBackend(cfg, adminUid) {
       b.set(F.doc(db, 'planesHistorial', p.fecha), { fecha: p.fecha, titulo: p.titulo, lugar: p.lugar || '', guardado: F.serverTimestamp() });
       return alaCola(b.commit());
     },
-    // Preceptuación: cada monitor tiene su lista (preceptuacion/{uid}) y una ficha por niño (…/ninos/{clave}) con los meses y las notas.
+    // Preceptuación: cada monitor tiene su lista (preceptuacion/{uid}), los meses (…/meses/{clave}) y las notas (…/ninos/{clave}).
+    // Las notas solo las puede leer ese monitor; la lista y los meses, también el administrador.
     oirPrecep(uid, cb) {
-      let lista = null, ninos = null;
-      const da = () => { if (lista && ninos) cb({ lista, ninos }); };
-      const a = F.onSnapshot(F.doc(db, 'preceptuacion', uid), { includeMetadataChanges: true }, d => { lista = d.data()?.lista || []; da(); }, () => { lista = []; da(); });
-      const b = F.onSnapshot(F.collection(db, 'preceptuacion', uid, 'ninos'), { includeMetadataChanges: true },
-        s => { ninos = Object.fromEntries(s.docs.map(d => [d.id, { ...d.data(), pendiente: d.metadata.hasPendingWrites }])); da(); }, () => { ninos = {}; da(); });
-      return () => { a(); b(); };
+      const mio = uid === yo.uid, pasando = new Set();
+      let lista = null, meses = null, notas = mio ? null : {}, fresco = { meses: false, notas: false };
+      const da = () => {
+        if (!lista || !meses || !notas) return;
+        const ninos = {};
+        for (const k of new Set([...Object.keys(meses), ...Object.keys(notas)])) {
+          const m = meses[k] || {}, n = notas[k] || {};
+          ninos[k] = { nombre: m.nombre || n.nombre, meses: { ...(n.meses || {}), ...(m.meses || {}) }, notas: n.notas || [], pendiente: !!(m.pendiente || n.pendiente) };
+        }
+        cb({ lista, ninos });
+        // Antes los meses se guardaban en la misma ficha que las notas: se pasan a su sitio la primera vez que el monitor entra.
+        if (mio && fresco.meses && fresco.notas) for (const [k, n] of Object.entries(notas)) if (n.meses && !pasando.has(k)) {
+          pasando.add(k);
+          const b = F.writeBatch(db);
+          b.set(F.doc(db, 'preceptuacion', uid, 'meses', k), { nombre: ninos[k].nombre, meses: ninos[k].meses }, { merge: true });
+          b.update(F.doc(db, 'preceptuacion', uid, 'ninos', k), { meses: F.deleteField() });
+          b.commit().then(() => pasando.delete(k), () => {});
+        }
+      };
+      const fichas = s => Object.fromEntries(s.docs.map(d => [d.id, { ...d.data(), pendiente: d.metadata.hasPendingWrites }]));
+      const fin = [
+        F.onSnapshot(F.doc(db, 'preceptuacion', uid), { includeMetadataChanges: true }, d => { lista = d.data()?.lista || []; da(); }, () => { lista = []; da(); }),
+        F.onSnapshot(F.collection(db, 'preceptuacion', uid, 'meses'), { includeMetadataChanges: true }, s => { meses = fichas(s); fresco.meses = !s.metadata.fromCache; da(); }, () => { meses = {}; da(); })];
+      if (mio) fin.push(F.onSnapshot(F.collection(db, 'preceptuacion', uid, 'ninos'), { includeMetadataChanges: true }, s => { notas = fichas(s); fresco.notas = !s.metadata.fromCache; da(); }, () => { notas = {}; da(); }));
+      return () => fin.forEach(f => f());
     },
     // Cada alumno solo puede ser preceptuado de un monitor: asignacionPrecep/{clave} dice de quién es (las reglas no dejan coger uno que ya tiene otro).
     guardarPrecep(lista, anterior = []) {
@@ -890,23 +910,22 @@ async function firebaseBackend(cfg, adminUid) {
     oirAsignaciones: cb => F.onSnapshot(F.collection(db, 'asignacionPrecep'), s => cb(Object.fromEntries(s.docs.map(d => [d.id, d.data()]))), () => cb({})),
     // Para listas guardadas antes de existir asignacionPrecep: se apuntan si nadie más los tiene.
     asignarPrecep: items => Promise.all(items.map(a => F.setDoc(F.doc(db, 'asignacionPrecep', a.clave), { monitor: yo.uid, monitorNombre: yo.nombre, nombre: a.nombre }).catch(() => {}))),
-    marcarMes: (clave, nombre, mes, v) => alaCola(F.setDoc(F.doc(db, 'preceptuacion', yo.uid, 'ninos', clave), { nombre, meses: { [mes]: v } }, { merge: true })),
+    marcarMes: (clave, nombre, mes, v) => alaCola(F.setDoc(F.doc(db, 'preceptuacion', yo.uid, 'meses', clave), { nombre, meses: { [mes]: v } }, { merge: true })),
     nuevaNota: (clave, nombre, texto) => alaCola(F.setDoc(F.doc(db, 'preceptuacion', yo.uid, 'ninos', clave),
       { nombre, notas: F.arrayUnion({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), texto, fecha: Date.now() }) }, { merge: true })),
     borrarNota: (clave, nota) => alaCola(F.updateDoc(F.doc(db, 'preceptuacion', yo.uid, 'ninos', clave), { notas: F.arrayRemove(nota) })),
-    // Solo el administrador: pasa un alumno (y, si se quiere, sus meses y notas) de un monitor a otro, todo de una vez.
-    async traspasarPrecep({ clave, nombre, de, a, aNombre, conNotas }) {
-      const [sl, dl, sn, dn] = await Promise.all([F.getDoc(F.doc(db, 'preceptuacion', de)), F.getDoc(F.doc(db, 'preceptuacion', a)),
-        F.getDoc(F.doc(db, 'preceptuacion', de, 'ninos', clave)), F.getDoc(F.doc(db, 'preceptuacion', a, 'ninos', clave))]);
+    // Solo el administrador: pasa un alumno (y, si se quiere, sus meses) de un monitor a otro, todo de una vez.
+    // Las notas no las puede leer, así que no se pasan: se borran.
+    async traspasarPrecep({ clave, nombre, de, a, aNombre, conMeses }) {
+      const [sl, dl, sm] = await Promise.all([F.getDoc(F.doc(db, 'preceptuacion', de)), F.getDoc(F.doc(db, 'preceptuacion', a)),
+        F.getDoc(F.doc(db, 'preceptuacion', de, 'meses', clave))]);
       const b = F.writeBatch(db);
       b.set(F.doc(db, 'preceptuacion', de), { lista: (sl.data()?.lista || []).filter(x => x.clave !== clave), actualizado: F.serverTimestamp() });
       const lista = dl.data()?.lista || [];
       b.set(F.doc(db, 'preceptuacion', a), { lista: lista.some(x => x.clave === clave) ? lista : [...lista, { clave, nombre }], actualizado: F.serverTimestamp() });
-      if (conNotas && sn.exists()) {
-        const f = sn.data(), g = dn.data() || {};
-        b.set(F.doc(db, 'preceptuacion', a, 'ninos', clave), { nombre, meses: { ...(g.meses || {}), ...(f.meses || {}) }, notas: [...(g.notas || []), ...(f.notas || [])].slice(-300) });
-      }
-      if (sn.exists()) b.delete(F.doc(db, 'preceptuacion', de, 'ninos', clave));
+      if (conMeses && sm.exists()) b.set(F.doc(db, 'preceptuacion', a, 'meses', clave), { nombre, meses: sm.data().meses || {} }, { merge: true });
+      b.delete(F.doc(db, 'preceptuacion', de, 'meses', clave));
+      b.delete(F.doc(db, 'preceptuacion', de, 'ninos', clave));
       b.set(F.doc(db, 'asignacionPrecep', clave), { monitor: a, monitorNombre: aNombre, nombre });
       await b.commit();
     },
@@ -2166,7 +2185,7 @@ function rachasSinVenir({ planes, resp }) {
     return n >= RACHA_ALEJA && (claves.has(k) || n === pas.length) ? n : 0; } });
 }
 // Cada monitor elige a sus preceptuados y marca, mes a mes del curso, si ya ha tenido la preceptuación con cada uno.
-// Debajo de cada nombre apunta notas de lo que hablan. Solo lo ven ese monitor y el administrador.
+// Debajo de cada nombre apunta notas de lo que hablan. Las notas solo las ve ese monitor; los meses, también el administrador.
 const yaCogido = (nombre, mon) => `${nombre} ya es preceptuado de ${mon || 'otro monitor'}. Cada alumno solo puede tener un monitor de preceptuación: si hay que cambiarlo, habla con ${mon ? 'él o ella' : 'ese monitor'} o con el administrador.`;
 const MESES = ['Septiembre', 'Octubre', 'Noviembre', 'Diciembre', 'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio'];
 const cursoDe = d => d.getMonth() >= 7 ? d.getFullYear() : d.getFullYear() - 1;   // de agosto en adelante cuenta el curso nuevo
@@ -2174,7 +2193,7 @@ const mesesCurso = ini => MESES.map((n, i) => { const m = (8 + i) % 12, y = ini 
 function vPrecep() {
   S.precep ||= { curso: cursoDe(new Date()), de: S.yo.uid, abiertas: {} };
   const P = S.precep, mio = P.de === S.yo.uid;
-  main.innerHTML = `<section class="seccion"><h1>Preceptuados</h1><p>${mio ? 'Marca cada mes si ya has tenido la preceptuación con cada uno y apunta de qué habéis hablado. Solo lo ves tú.' : 'Estás viendo los preceptuados de otro monitor. Solo puedes mirarlos.'}</p>
+  main.innerHTML = `<section class="seccion"><h1>Preceptuados</h1><p>${mio ? 'Marca cada mes si ya has tenido la preceptuación con cada uno y apunta de qué habéis hablado. Las notas solo las ves tú.' : 'Estás viendo los preceptuados de otro monitor. Solo puedes mirar los meses: sus notas no se ven.'}</p>
     ${S.yo.admin ? '<label for="pc-de">Ver los de</label><select id="pc-de"><option>Cargando…</option></select>' : ''}
     <div class="pc-cab"><button class="btn claro" id="pc-ant" aria-label="Curso anterior">‹</button><b>Curso ${P.curso}-${String(P.curso + 1).slice(2)}</b><button class="btn claro" id="pc-sig" aria-label="Curso siguiente">›</button>
     ${mio ? '<button class="btn" id="pc-elegir">Elegir alumnos</button>' : ''}</div></section>
@@ -2195,10 +2214,10 @@ function vPrecep() {
       <div class="pc-tabla-caja"><table class="pc-tabla">
       <thead><tr><th scope="col">Alumno</th>${meses.map(m => `<th scope="col" class="${m.clave === hoyMes ? 'hoy' : ''}" title="${m.n}"><abbr title="${m.n}">${m.n.slice(0, 3)}</abbr><small>${hechos(m.clave)}/${lista.length}</small></th>`).join('')}</tr></thead>
       <tbody>${lista.map(a => {
-        const f = datos.ninos[a.clave] || {}, notas = [...(f.notas || [])].sort((x, y) => y.fecha - x.fecha), ab = P.abiertas[a.clave];
+        const f = datos.ninos[a.clave] || {}, notas = [...(f.notas || [])].sort((x, y) => y.fecha - x.fecha), ab = mio && P.abiertas[a.clave];
         const total = meses.filter(m => f.meses?.[m.clave]).length;
         return `<tr><th scope="row"><b>${esc(a.nombre)}</b><small>${total} de ${meses.length}${f.pendiente ? ' · ⏳' : ''}</small>${alej?.[a.clave] ? `<small class="aleja">⚠️ ${alej[a.clave]} planes seguidos sin venir</small>` : ''}
-            <button class="enlace pc-notas-btn" data-ab="${esc(a.clave)}" aria-expanded="${!!ab}">${ab ? 'Ocultar notas' : `Notas${notas.length ? ` (${notas.length})` : ''}`}</button>${S.yo.admin ? `<button class="enlace pc-pasa" data-pasa="${esc(a.clave)}" data-n="${esc(a.nombre)}">Pasar a otro monitor</button>` : ''}</th>
+            ${mio ? `<button class="enlace pc-notas-btn" data-ab="${esc(a.clave)}" aria-expanded="${!!ab}">${ab ? 'Ocultar notas' : `Notas${notas.length ? ` (${notas.length})` : ''}`}</button>` : ''}${S.yo.admin ? `<button class="enlace pc-pasa" data-pasa="${esc(a.clave)}" data-n="${esc(a.nombre)}">Pasar a otro monitor</button>` : ''}</th>
           ${meses.map(m => `<td class="${m.clave === hoyMes ? 'hoy' : ''}"><input type="checkbox" aria-label="${esc(a.nombre)}, ${m.n}" data-k="${esc(a.clave)}" data-n="${esc(a.nombre)}" data-mes="${m.clave}" ${f.meses?.[m.clave] ? 'checked' : ''} ${mio ? '' : 'disabled'}></td>`).join('')}</tr>
           ${ab ? `<tr class="pc-notas"><td colspan="${meses.length + 1}"><div class="pc-notas-in">
             ${mio ? `<form data-nota="${esc(a.clave)}" data-n="${esc(a.nombre)}"><textarea maxlength="1000" rows="2" placeholder="¿De qué habéis hablado?" aria-label="Nueva nota sobre ${esc(a.nombre)}"></textarea><button class="btn">Guardar nota</button></form>` : ''}
@@ -2220,15 +2239,15 @@ function vPrecep() {
       confirmar('¿Borrar esta nota? No se puede recuperar.', 'Borrar', () => B.borrarNota(b.dataset.borraNota, nota));
     });
   }
-  // Solo el administrador: pasar un alumno a otro monitor, con sus meses y notas si se quiere
+  // Solo el administrador: pasar un alumno a otro monitor, con sus meses si se quiere (las notas no se pasan)
   function pasar(clave, nombre) {
     const otros = (monitores || []).filter(m => m.id !== P.de);
     if (!otros.length) return alertar('No hay otro monitor al que pasarlo.');
     const d = document.createElement('div'); d.className = 'velo';
     d.innerHTML = `<div class="dialogo" role="dialog" aria-modal="true" aria-label="Pasar a otro monitor"><h2 style="font-size:24px;margin-bottom:8px">Pasar a ${esc(nombre)}</h2>
       <label for="tp-a">Nuevo monitor de preceptuación</label><select id="tp-a">${otros.map(m => `<option value="${esc(m.id)}">${esc(m.nombre)}${m.id === S.yo.uid ? ' (tú)' : ''}</option>`).join('')}</select>
-      <label class="tp-chk"><input type="checkbox" id="tp-notas" checked> Pasar también sus notas y los meses marcados</label>
-      <p class="ayuda">Si no lo marcas, el nuevo monitor empieza de cero y las notas se borran. El monitor anterior deja de verlo.</p>
+      <label class="tp-chk"><input type="checkbox" id="tp-meses" checked> Pasar también los meses marcados</label>
+      <p class="ayuda"><b>Las notas no se pasan: se borran</b> y no se pueden recuperar, porque solo las puede leer quien las escribió. Si hacen falta, que ese monitor las copie antes. Solo se pasan los meses que ves marcados aquí.</p>
       <p class="error" id="tp-err" role="alert"></p>
       <div class="botones"><button class="btn" id="tp-ok">Pasar</button><button class="btn claro" id="tp-no">Cancelar</button></div></div>`;
     document.body.append(d);
@@ -2236,7 +2255,7 @@ function vPrecep() {
     d.querySelector('#tp-ok').onclick = async () => {
       const a = d.querySelector('#tp-a').value, aNombre = otros.find(m => m.id === a)?.nombre || '', ok = d.querySelector('#tp-ok');
       ok.disabled = true;
-      try { await B.traspasarPrecep({ clave, nombre, de: P.de, a, aNombre, conNotas: d.querySelector('#tp-notas').checked }); d.remove(); alertar(`${nombre} es ahora preceptuado de ${aNombre}.`); }
+      try { await B.traspasarPrecep({ clave, nombre, de: P.de, a, aNombre, conMeses: d.querySelector('#tp-meses').checked }); d.remove(); alertar(`${nombre} es ahora preceptuado de ${aNombre}.`); }
       catch (x) { d.querySelector('#tp-err').textContent = msgErr(x); ok.disabled = false; }
     };
     d.querySelector('#tp-a').focus();
@@ -2504,7 +2523,7 @@ if ('serviceWorker' in navigator && isSecureContext) {
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (!recargada && navigator.serviceWorker.controller) { recargada = true; location.reload(); } });
 }
 // Comprueba si hay una versión publicada más nueva que la abierta (al abrir y al volver a la app) y, si la hay, recarga.
-const VERSION_APP = '2026-12-16-2';
+const VERSION_APP = '2026-12-16-3';
 async function mirarVersion() {
   try {
     const v = (await fetch('version.json', { cache: 'no-store' }).then(r => r.json())).v;
