@@ -90,22 +90,22 @@ service cloud.firestore {
     // Estado del programa de avisos: nadie desde la app.
     match /sistema/{doc} { allow read, write: if false; }
 
-    // Preceptuados: cada monitor solo ve y cambia los suyos. El administrador ve la lista y los meses de todos, pero no las notas.
+    // Preceptuados: cada monitor solo ve y cambia los suyos. El administrador solo puede mirar la lista y los meses de todos, nunca las notas ni cambiar nada.
     match /preceptuacion/{uid} {
       function suyo() { return esMonitor() && request.auth.uid == uid; }
       allow read: if suyo() || esAdmin();
-      // El administrador también escribe aquí para pasar un alumno de un monitor a otro.
-      allow write: if (suyo() || esAdmin()) && nuevo().keys().hasOnly(['lista', 'actualizado']) && nuevo().lista is list && nuevo().lista.size() <= 200;
+      allow create, update: if suyo() && nuevo().keys().hasOnly(['lista', 'actualizado']) && nuevo().lista is list && nuevo().lista.size() <= 200;
       match /meses/{clave} {
-        allow read, delete: if suyo() || esAdmin();
-        allow create, update: if (suyo() || esAdmin()) && nuevo().keys().hasOnly(['nombre', 'meses']) && nuevo().meses is map;
+        allow read: if suyo() || esAdmin();
+        allow delete: if suyo();
+        allow create, update: if suyo() && nuevo().keys().hasOnly(['nombre', 'meses']) && nuevo().meses is map;
       }
-      // Las notas: solo las lee y las escribe su monitor. El administrador solo puede borrarlas (al pasar el alumno a otro).
+      // Las notas: solo las lee, las escribe y las borra su monitor.
       match /ninos/{clave} {
         allow read: if suyo();
         allow create, update: if suyo() && nuevo().keys().hasOnly(['nombre', 'meses', 'notas'])
           && (!('meses' in nuevo()) || nuevo().meses is map) && (!('notas' in nuevo()) || (nuevo().notas is list && nuevo().notas.size() <= 300));
-        allow delete: if suyo() || esAdmin();
+        allow delete: if suyo();
       }
     }
 
@@ -113,10 +113,11 @@ service cloud.firestore {
     // las notas y los meses siguen en preceptuacion/{uid}, donde las notas solo las ve su monitor.
     match /asignacionPrecep/{clave} {
       allow read: if esMonitor();
-      allow create: if (esAdmin() || (esMonitor() && nuevo().monitor == request.auth.uid))
+      allow create: if esMonitor() && nuevo().monitor == request.auth.uid
         && nuevo().keys().hasOnly(['monitor', 'monitorNombre', 'nombre']) && nuevo().nombre is string && nuevo().nombre.size() <= 80;
-      allow update: if (esAdmin() || (esMonitor() && resource.data.monitor == request.auth.uid && nuevo().monitor == request.auth.uid))
+      allow update: if esMonitor() && resource.data.monitor == request.auth.uid && nuevo().monitor == request.auth.uid
         && nuevo().keys().hasOnly(['monitor', 'monitorNombre', 'nombre']);
+      // El administrador lo borra al eliminar a un monitor, para que sus alumnos queden libres.
       allow delete: if esAdmin() || (esMonitor() && resource.data.monitor == request.auth.uid);
     }
 

@@ -269,8 +269,6 @@ nav button{font-size:12px}
 .cuentas-dispo{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px;text-align:center}
 .cuentas-dispo div{background:var(--bg);border-radius:12px;padding:8px 4px}.cuentas-dispo b{display:block;font-size:22px}.cuentas-dispo span{font-size:12px;color:var(--mut)}
 .dispo p{margin:6px 0;font-size:14px}.dispo .ok{color:#1f9d55}.dispo .mal{color:#c62828}.aviso-dispo{color:#b26a00;font-weight:600}
-.pc-pasa{display:block;font-size:12px;margin-top:2px}
-.tp-chk{display:flex;gap:8px;align-items:center;margin-top:12px;font-weight:500}.tp-chk input{width:20px;height:20px;flex:none}
 .tt-f{display:flex;gap:8px;margin-top:4px}.tt-f input{flex:1;min-width:0}
 .contactos{list-style:none;margin:0;padding:0 20px 24px}
 .contactos li{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
@@ -735,13 +733,6 @@ function demoBackend() {
     async marcarMes(clave, nombre, mes, v) { const p = (db.precep[yo.uid] ||= { lista: [], ninos: {} }), n = (p.ninos[clave] ||= { nombre, meses: {}, notas: [] }); (n.meses ||= {})[mes] = v; emit(); },
     async nuevaNota(clave, nombre, texto) { const p = (db.precep[yo.uid] ||= { lista: [], ninos: {} }), n = (p.ninos[clave] ||= { nombre, meses: {}, notas: [] }); (n.notas ||= []).push({ id: 'n' + Date.now(), texto, fecha: Date.now() }); emit(); },
     async borrarNota(clave, nota) { const n = db.precep[yo.uid]?.ninos[clave]; if (n) n.notas = n.notas.filter(x => x.id !== nota.id); emit(); },
-    async traspasarPrecep({ clave, nombre, de, a, aNombre, conMeses }) {
-      const src = (db.precep[de] ||= { lista: [], ninos: {} }), dst = (db.precep[a] ||= { lista: [], ninos: {} }), f = src.ninos[clave];
-      src.lista = src.lista.filter(x => x.clave !== clave); delete src.ninos[clave];
-      if (!dst.lista.some(x => x.clave === clave)) dst.lista.push({ clave, nombre });
-      if (conMeses && f) { const g = dst.ninos[clave] || { nombre, meses: {}, notas: [] }; dst.ninos[clave] = { ...g, nombre, meses: { ...g.meses, ...f.meses } }; }
-      emit();
-    },
     oirMonitores: cb => oir(() => cb(Object.entries(db.usuarios).filter(([, u]) => u.rol === 'monitor' && !u.bloqueado).map(([id, u]) => ({ id, nombre: u.nombre })))),
     oirDisponibilidad: (fecha, cb) => oir(() => cb(JSON.parse(JSON.stringify(db.dispo[fecha] || {})))),
     async marcarDisponible(fecha, puede) { (db.dispo[fecha] ||= {})[yo.uid] = { nombre: yo.nombre, puede, cuando: Date.now() }; emit(); },
@@ -767,7 +758,7 @@ function demoBackend() {
     oirContactos: cb => oir(() => cb(Object.entries(db.usuarios).filter(([, u]) => u.rol === 'monitor' && !u.bloqueado && u.telefono).map(([id, u]) => ({ id, nombre: u.nombre, telefono: u.telefono })))),
     async guardarTelefono(t) { yo.telefono = t; if (db.usuarios[yo.uid]) db.usuarios[yo.uid].telefono = t; emit(); },
     async ponerContacto() {},
-    async borrarUsuario(id) { delete db.usuarios[id]; emit(); },
+    async borrarUsuario(id) { delete db.usuarios[id]; delete db.precep[id]; emit(); },
     oirCodigosMonitor: cb => oir(() => cb(Object.entries(db.codigosMonitor).map(([id, c]) => ({ id, ...c })))),
     async crearCodigoMonitor(c, para = '') { db.codigosMonitor[c] ||= { para }; emit(); },
     async borrarCodigoMonitor(c) { delete db.codigosMonitor[c]; emit(); },
@@ -914,21 +905,6 @@ async function firebaseBackend(cfg, adminUid) {
     nuevaNota: (clave, nombre, texto) => alaCola(F.setDoc(F.doc(db, 'preceptuacion', yo.uid, 'ninos', clave),
       { nombre, notas: F.arrayUnion({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), texto, fecha: Date.now() }) }, { merge: true })),
     borrarNota: (clave, nota) => alaCola(F.updateDoc(F.doc(db, 'preceptuacion', yo.uid, 'ninos', clave), { notas: F.arrayRemove(nota) })),
-    // Solo el administrador: pasa un alumno (y, si se quiere, sus meses) de un monitor a otro, todo de una vez.
-    // Las notas no las puede leer, así que no se pasan: se borran.
-    async traspasarPrecep({ clave, nombre, de, a, aNombre, conMeses }) {
-      const [sl, dl, sm] = await Promise.all([F.getDoc(F.doc(db, 'preceptuacion', de)), F.getDoc(F.doc(db, 'preceptuacion', a)),
-        F.getDoc(F.doc(db, 'preceptuacion', de, 'meses', clave))]);
-      const b = F.writeBatch(db);
-      b.set(F.doc(db, 'preceptuacion', de), { lista: (sl.data()?.lista || []).filter(x => x.clave !== clave), actualizado: F.serverTimestamp() });
-      const lista = dl.data()?.lista || [];
-      b.set(F.doc(db, 'preceptuacion', a), { lista: lista.some(x => x.clave === clave) ? lista : [...lista, { clave, nombre }], actualizado: F.serverTimestamp() });
-      if (conMeses && sm.exists()) b.set(F.doc(db, 'preceptuacion', a, 'meses', clave), { nombre, meses: sm.data().meses || {} }, { merge: true });
-      b.delete(F.doc(db, 'preceptuacion', de, 'meses', clave));
-      b.delete(F.doc(db, 'preceptuacion', de, 'ninos', clave));
-      b.set(F.doc(db, 'asignacionPrecep', clave), { monitor: a, monitorNombre: aNombre, nombre });
-      await b.commit();
-    },
     oirMonitores: cb => F.onSnapshot(F.query(F.collection(db, 'usuarios'), F.where('rol', '==', 'monitor')),
       s => cb(s.docs.map(d => ({ id: d.id, ...d.data() })).filter(u => !u.bloqueado).map(u => ({ id: u.id, nombre: u.nombre }))), () => cb([])),
     // Disponibilidad de los monitores para cada plan: disponibilidad/{fecha}/monitores/{uid}.
@@ -1005,6 +981,8 @@ async function firebaseBackend(cfg, adminUid) {
       b.delete(F.doc(db, 'usuarios', id));
       if (u.rol === 'alumno') b.delete(F.doc(db, 'alumnos', u.clave || claveDeNombre(u.nombre)));
       b.delete(F.doc(db, 'contactosMonitores', id));
+      // Si era monitor, sus preceptuados quedan libres para que los pueda coger otro.
+      (await F.getDocs(F.query(F.collection(db, 'asignacionPrecep'), F.where('monitor', '==', id)))).forEach(d => b.delete(d.ref));
       await b.commit();
     },
     oirCodigosMonitor: cb => F.onSnapshot(F.collection(db, 'codigoMonitor'), s => cb(s.docs.map(d => ({ id: d.id, ...datos(d) }))), () => cb([])),
@@ -2186,14 +2164,14 @@ function rachasSinVenir({ planes, resp }) {
 }
 // Cada monitor elige a sus preceptuados y marca, mes a mes del curso, si ya ha tenido la preceptuación con cada uno.
 // Debajo de cada nombre apunta notas de lo que hablan. Las notas solo las ve ese monitor; los meses, también el administrador.
-const yaCogido = (nombre, mon) => `${nombre} ya es preceptuado de ${mon || 'otro monitor'}. Cada alumno solo puede tener un monitor de preceptuación: si hay que cambiarlo, habla con ${mon ? 'él o ella' : 'ese monitor'} o con el administrador.`;
+const yaCogido = (nombre, mon) => `${nombre} ya es preceptuado de ${mon || 'otro monitor'}. Cada alumno solo puede tener un monitor de preceptuación: si hay que cambiarlo, ${mon || 'ese monitor'} tiene que quitarlo antes de su lista.`;
 const MESES = ['Septiembre', 'Octubre', 'Noviembre', 'Diciembre', 'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio'];
 const cursoDe = d => d.getMonth() >= 7 ? d.getFullYear() : d.getFullYear() - 1;   // de agosto en adelante cuenta el curso nuevo
 const mesesCurso = ini => MESES.map((n, i) => { const m = (8 + i) % 12, y = ini + (8 + i >= 12 ? 1 : 0); return { clave: `${y}-${String(m + 1).padStart(2, '0')}`, n }; });
 function vPrecep() {
   S.precep ||= { curso: cursoDe(new Date()), de: S.yo.uid, abiertas: {} };
   const P = S.precep, mio = P.de === S.yo.uid;
-  main.innerHTML = `<section class="seccion"><h1>Preceptuados</h1><p>${mio ? 'Marca cada mes si ya has tenido la preceptuación con cada uno y apunta de qué habéis hablado. Las notas solo las ves tú.' : 'Estás viendo los preceptuados de otro monitor. Solo puedes mirar los meses: sus notas no se ven.'}</p>
+  main.innerHTML = `<section class="seccion"><h1>Preceptuados</h1><p>${mio ? 'Marca cada mes si ya has tenido la preceptuación con cada uno y apunta de qué habéis hablado. Las notas solo las ves tú.' : 'Estás viendo los preceptuados de otro monitor. Solo se ve la tabla: sus alumnos y los meses marcados.'}</p>
     ${S.yo.admin ? '<label for="pc-de">Ver los de</label><select id="pc-de"><option>Cargando…</option></select>' : ''}
     <div class="pc-cab"><button class="btn claro" id="pc-ant" aria-label="Curso anterior">‹</button><b>Curso ${P.curso}-${String(P.curso + 1).slice(2)}</b><button class="btn claro" id="pc-sig" aria-label="Curso siguiente">›</button>
     ${mio ? '<button class="btn" id="pc-elegir">Elegir alumnos</button>' : ''}</div></section>
@@ -2217,7 +2195,7 @@ function vPrecep() {
         const f = datos.ninos[a.clave] || {}, notas = [...(f.notas || [])].sort((x, y) => y.fecha - x.fecha), ab = mio && P.abiertas[a.clave];
         const total = meses.filter(m => f.meses?.[m.clave]).length;
         return `<tr><th scope="row"><b>${esc(a.nombre)}</b><small>${total} de ${meses.length}${f.pendiente ? ' · ⏳' : ''}</small>${alej?.[a.clave] ? `<small class="aleja">⚠️ ${alej[a.clave]} planes seguidos sin venir</small>` : ''}
-            ${mio ? `<button class="enlace pc-notas-btn" data-ab="${esc(a.clave)}" aria-expanded="${!!ab}">${ab ? 'Ocultar notas' : `Notas${notas.length ? ` (${notas.length})` : ''}`}</button>` : ''}${S.yo.admin ? `<button class="enlace pc-pasa" data-pasa="${esc(a.clave)}" data-n="${esc(a.nombre)}">Pasar a otro monitor</button>` : ''}</th>
+            ${mio ? `<button class="enlace pc-notas-btn" data-ab="${esc(a.clave)}" aria-expanded="${!!ab}">${ab ? 'Ocultar notas' : `Notas${notas.length ? ` (${notas.length})` : ''}`}</button>` : ''}</th>
           ${meses.map(m => `<td class="${m.clave === hoyMes ? 'hoy' : ''}"><input type="checkbox" aria-label="${esc(a.nombre)}, ${m.n}" data-k="${esc(a.clave)}" data-n="${esc(a.nombre)}" data-mes="${m.clave}" ${f.meses?.[m.clave] ? 'checked' : ''} ${mio ? '' : 'disabled'}></td>`).join('')}</tr>
           ${ab ? `<tr class="pc-notas"><td colspan="${meses.length + 1}"><div class="pc-notas-in">
             ${mio ? `<form data-nota="${esc(a.clave)}" data-n="${esc(a.nombre)}"><textarea maxlength="1000" rows="2" placeholder="¿De qué habéis hablado?" aria-label="Nueva nota sobre ${esc(a.nombre)}"></textarea><button class="btn">Guardar nota</button></form>` : ''}
@@ -2233,34 +2211,11 @@ function vPrecep() {
       t.value = '';
       try { await B.nuevaNota(f.dataset.nota, f.dataset.n, txt); } catch (x) { t.value = txt; alertar(msgErr(x)); }
     });
-    el.querySelectorAll('[data-pasa]').forEach(b => b.onclick = () => pasar(b.dataset.pasa, b.dataset.n));
     el.querySelectorAll('[data-borra-nota]').forEach(b => b.onclick = () => {
       const nota = (datos.ninos[b.dataset.borraNota]?.notas || []).find(x => x.id === b.dataset.id); if (!nota) return;
       confirmar('¿Borrar esta nota? No se puede recuperar.', 'Borrar', () => B.borrarNota(b.dataset.borraNota, nota));
     });
   }
-  // Solo el administrador: pasar un alumno a otro monitor, con sus meses si se quiere (las notas no se pasan)
-  function pasar(clave, nombre) {
-    const otros = (monitores || []).filter(m => m.id !== P.de);
-    if (!otros.length) return alertar('No hay otro monitor al que pasarlo.');
-    const d = document.createElement('div'); d.className = 'velo';
-    d.innerHTML = `<div class="dialogo" role="dialog" aria-modal="true" aria-label="Pasar a otro monitor"><h2 style="font-size:24px;margin-bottom:8px">Pasar a ${esc(nombre)}</h2>
-      <label for="tp-a">Nuevo monitor de preceptuación</label><select id="tp-a">${otros.map(m => `<option value="${esc(m.id)}">${esc(m.nombre)}${m.id === S.yo.uid ? ' (tú)' : ''}</option>`).join('')}</select>
-      <label class="tp-chk"><input type="checkbox" id="tp-meses" checked> Pasar también los meses marcados</label>
-      <p class="ayuda"><b>Las notas no se pasan: se borran</b> y no se pueden recuperar, porque solo las puede leer quien las escribió. Si hacen falta, que ese monitor las copie antes. Solo se pasan los meses que ves marcados aquí.</p>
-      <p class="error" id="tp-err" role="alert"></p>
-      <div class="botones"><button class="btn" id="tp-ok">Pasar</button><button class="btn claro" id="tp-no">Cancelar</button></div></div>`;
-    document.body.append(d);
-    d.querySelector('#tp-no').onclick = () => d.remove(); d.onclick = e => { if (e.target === d) d.remove(); };
-    d.querySelector('#tp-ok').onclick = async () => {
-      const a = d.querySelector('#tp-a').value, aNombre = otros.find(m => m.id === a)?.nombre || '', ok = d.querySelector('#tp-ok');
-      ok.disabled = true;
-      try { await B.traspasarPrecep({ clave, nombre, de: P.de, a, aNombre, conMeses: d.querySelector('#tp-meses').checked }); d.remove(); alertar(`${nombre} es ahora preceptuado de ${aNombre}.`); }
-      catch (x) { d.querySelector('#tp-err').textContent = msgErr(x); ok.disabled = false; }
-    };
-    d.querySelector('#tp-a').focus();
-  }
-  let monitores = null;
   // Ventana para elegir preceptuados de entre todos los niños del club
   function elegir() {
     const d = document.createElement('div'); d.className = 'velo';
@@ -2304,13 +2259,12 @@ function vPrecep() {
   };
   escuchar(B.oirPrecep(P.de, x => { datos = x; pintaP(); apuntar(); }));
   // Alumnos que se alejan: los que llevan RACHA_ALEJA planes pasados seguidos sin ir (marcados «No va» o sin responder).
-  B.estadisticas().then(d => { alej = rachasSinVenir(d); pintaP(); }).catch(() => {});
+  if (mio) B.estadisticas().then(d => { alej = rachasSinVenir(d); pintaP(); }).catch(() => {});
   escuchar(B.oirAsignaciones(a => { asign = a; Object.defineProperty(asign, '__listo', { value: true }); apuntar(); }));
   escuchar(B.oirPersonas(us => { ninos = mapaNinos(us); }));
   if (S.yo.admin) escuchar(B.oirUsuarios(us => {
     const s = $('#pc-de'); if (!s) return;
     const mons = us.filter(u => u.rol === 'monitor').sort((a, b) => String(a.nombre).localeCompare(String(b.nombre), 'es'));
-    monitores = mons.filter(u => !u.bloqueado).map(u => ({ id: u.id, nombre: u.nombre }));
     s.innerHTML = mons.map(u => `<option value="${esc(u.id)}" ${u.id === P.de ? 'selected' : ''}>${esc(u.nombre)}${u.id === S.yo.uid ? ' (tú)' : ''}</option>`).join('');
     s.onchange = () => { P.de = s.value; P.abiertas = {}; limpiar(); vPrecep(); };
   }));
@@ -2523,7 +2477,7 @@ if ('serviceWorker' in navigator && isSecureContext) {
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (!recargada && navigator.serviceWorker.controller) { recargada = true; location.reload(); } });
 }
 // Comprueba si hay una versión publicada más nueva que la abierta (al abrir y al volver a la app) y, si la hay, recarga.
-const VERSION_APP = '2026-12-16-3';
+const VERSION_APP = '2026-12-16-4';
 async function mirarVersion() {
   try {
     const v = (await fetch('version.json', { cache: 'no-store' }).then(r => r.json())).v;
