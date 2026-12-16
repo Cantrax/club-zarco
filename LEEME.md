@@ -195,3 +195,7 @@ Los padres dan su teléfono al crear la cuenta. Los monitores lo ven en cada cha
 - **Sacar a una familia:** los monitores, en un grupo → icono de las personas → «Sacar del grupo». Se borra de `miembros` y el chat se quita de su lista. Si conserva el código puede volver a entrar (el código no cambia).
 - **Fondo de los chats:** dibujo suave con el logo y formas del club (SVG dentro del CSS de `.msgs`).
 - **Cambiar de pestaña deslizando:** con el dedo, hacia los lados. No actúa dentro de un chat, al editar el plan, en los campos ni en las tablas que se mueven de lado.
+
+## Sonidos
+- 12 sonidos hechos con código (`SONIDOS` en index.html, sin archivos): enviar, mensaje que llega con el chat abierto, mención, Va / No va (y Puedo / No puedo), reaccionar, repartir equipos, plan nuevo, bienvenida, cambiar de pestaña, borrar un mensaje y error.
+- Se quitan en la campana → «Sonidos de la app» (`zarco-sonidos`, en cada dispositivo). Solo suenan con la app abierta; el navegador no deja sonar nada hasta el primer toque, así que la bienvenida puede no sonar. El sonido de las notificaciones lo pone el móvil.

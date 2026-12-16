@@ -363,6 +363,12 @@ nav.muchas button{font-size:9.5px;padding-left:0;padding-right:0;letter-spacing:
 .k2{--kb:light-dark(#ece9fd,#2b2560);--kf:light-dark(#534ab7,#c4beff)}.k3{--kb:light-dark(#fbe3ec,#4b1528);--kf:light-dark(#a8345e,#f4b3cb)}
 .k4{--kb:light-dark(#dcf3ea,#0b3b2f);--kf:light-dark(#0f6e56,#8fdcc0)}.k5{--kb:light-dark(#faeccf,#412402);--kf:light-dark(#8a5208,#f4c46a)}
 .k6{--kb:light-dark(#dfeefb,#0c2f52);--kf:light-dark(#185fa5,#9cc9f2)}.k7{--kb:light-dark(#efe9e1,#3a332b);--kf:light-dark(#6b5a45,#d8c8b2)}
+/* Sonidos: interruptor en la campana */
+.son-fila{display:flex;align-items:center;gap:12px;margin:14px 0 4px;padding-top:14px;border-top:1px solid var(--line)}
+.son-fila div{flex:1}.son-fila b{display:block;font-weight:600}.son-fila small{display:block;color:var(--mut);font-size:13px}
+.interr{border:0;background:#7d8b96;border-radius:999px;width:54px;height:32px;padding:3px;flex:none;transition:background .2s}
+.interr i{display:block;width:26px;height:26px;border-radius:50%;background:#fff;transition:transform .2s}
+.interr[aria-checked=true]{background:#1a7f45}.interr[aria-checked=true] i{transform:translateX(22px)}
 /* 117 · Primeros pasos */
 .guia{margin:16px 20px 0;padding:16px;border-radius:18px;background:#fff;border:1.5px solid #bfe0f3}
 .guia h2{font-size:19px;margin:0 0 2px}.guia>p{margin:0 0 10px;color:var(--mut);font-size:14px}
@@ -550,7 +556,59 @@ const ERR = {
   'auth/too-many-requests': 'Demasiados intentos. Espera un poco y vuelve a probar.', 'auth/network-request-failed': 'No hay conexión a internet.',
   'permission-denied': 'No tienes permiso para hacer eso.'
 };
-const msgErr = e => e?.mensaje || ERR[e?.code] || 'Algo ha fallado. Vuelve a intentarlo.';
+const msgErr = e => { sonar('error'); return e?.mensaje || ERR[e?.code] || 'Algo ha fallado. Vuelve a intentarlo.'; };
+// ---------- Sonidos ----------
+// Se generan al momento (no hay archivos). Solo con la app abierta y a la vista; cada uno los quita en la campana (por dispositivo).
+// El navegador no deja sonar nada hasta que se toca la pantalla por primera vez.
+const sonidosOn = () => { try { return localStorage.getItem('zarco-sonidos') !== 'off'; } catch { return true; } };
+const SON = { ctx: null, out: null };
+function audio() {
+  if (SON.ctx) return SON.ctx;
+  const C = window.AudioContext || window.webkitAudioContext; if (!C) return null;
+  try { if (navigator.audioSession) navigator.audioSession.type = 'ambient'; } catch {}   // iPhone: no corta la música y respeta el modo silencio
+  SON.ctx = new C(); SON.out = SON.ctx.createGain(); SON.out.gain.value = .32; SON.out.connect(SON.ctx.destination);
+  return SON.ctx;
+}
+// nota: frecuencia, inicio, duración, tipo de onda, volumen, frecuencia final
+function nota(f, t, d, tipo, vol, f2) {
+  const a = SON.ctx, o = a.createOscillator(), g = a.createGain(), T = a.currentTime + .02 + t;
+  o.type = tipo; o.frequency.setValueAtTime(f, T); if (f2) o.frequency.exponentialRampToValueAtTime(f2, T + d);
+  g.gain.setValueAtTime(.0001, T); g.gain.exponentialRampToValueAtTime(vol, T + .012); g.gain.exponentialRampToValueAtTime(.0001, T + d);
+  o.connect(g); g.connect(SON.out); o.start(T); o.stop(T + d + .03);
+}
+// soplo: ruido filtrado (inicio, duración, frecuencia inicial y final, volumen)
+function soplo(t, d, f1, f2, vol, q = 1.2) {
+  const a = SON.ctx, b = a.createBuffer(1, Math.ceil(a.sampleRate * d), a.sampleRate), c = b.getChannelData(0); for (let i = 0; i < c.length; i++) c[i] = Math.random() * 2 - 1;
+  const n = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain(), T = a.currentTime + .02 + t;
+  n.buffer = b; f.type = 'bandpass'; f.Q.value = q; f.frequency.setValueAtTime(f1, T); f.frequency.exponentialRampToValueAtTime(f2, T + d);
+  g.gain.setValueAtTime(.0001, T); g.gain.exponentialRampToValueAtTime(vol, T + d * .3); g.gain.exponentialRampToValueAtTime(.0001, T + d);
+  n.connect(f); f.connect(g); g.connect(SON.out); n.start(T);
+}
+const SONIDOS = {
+  enviar: () => { soplo(0, .22, 500, 3200, .5); nota(520, .05, .16, 'sine', .22, 1040); },
+  llega: () => { nota(880, 0, .16, 'sine', .4, 1180); nota(1175, .11, .24, 'sine', .4, 1480); },
+  va: () => { nota(659, 0, .2, 'triangle', .5); nota(988, .1, .4, 'triangle', .5); },
+  nova: () => { nota(523, 0, .2, 'sine', .45); nota(392, .11, .34, 'sine', .45); },
+  pop: () => nota(320, 0, .11, 'sine', .7, 980),
+  mencion: () => [1047, 1319, 1568].forEach((f, i) => { nota(f, i * .09, .55, 'sine', .35); nota(f * 2, i * .09, .3, 'sine', .08); }),
+  dados: () => { for (let i = 0; i < 9; i++) soplo(i * .055, .04, 1800 + i * 130, 1400, .6, 3); [523, 659, 784, 1047].forEach(f => nota(f, .56, .6, 'triangle', .22)); },
+  plan: () => { [523, 659, 784].forEach((f, i) => nota(f, i * .1, .16, 'triangle', .45)); nota(1047, .3, .6, 'triangle', .45); nota(784, .3, .6, 'triangle', .25); },
+  hola: () => [262, 392, 523, 659, 784].forEach((f, i) => nota(f, i * .1, 1.5 - i * .1, 'sine', .24)),
+  pestana: () => soplo(0, .12, 1400, 2600, .22, .8),
+  borrar: () => { soplo(0, .07, 2600, 1800, .5); soplo(.07, .06, 1900, 1300, .45); soplo(.14, .12, 1300, 500, .5); },
+  error: () => { nota(220, 0, .14, 'triangle', .6); nota(196, .17, .24, 'triangle', .6); }
+};
+function sonar(k) {
+  if (!sonidosOn() || document.visibilityState !== 'visible') return;
+  try {
+    const a = audio(); if (!a) return;
+    if (a.state === 'running') return SONIDOS[k]();
+    const t = Date.now(); a.resume().then(() => { if (Date.now() - t < 400) SONIDOS[k](); }).catch(() => {});   // si tarda, ya no viene a cuento
+  } catch {}
+}
+for (const ev of ['pointerup', 'keydown']) document.addEventListener(ev, () => { if (!sonidosOn()) return; try { const a = audio(); if (a && a.state !== 'running') a.resume().catch(() => {}); } catch {} }, true);
+// La bienvenida suena si el navegador lo permite al abrir (suele dejar en la app instalada).
+if (document.getElementById('bienvenida')) sonar('hola');
 const ALFA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 // Teléfonos: se guardan tal cual los escriben (sin espacios raros); para WhatsApp se pasan a dígitos con prefijo 34 si son españoles de 9 cifras.
 const limpiaTel = t => String(t || '').replace(/[^\d+ ]/g, '').replace(/\s+/g, ' ').trim();
@@ -1148,7 +1206,7 @@ function avisoAdmin(xs) {
   $('#t-x').onclick = () => { pend.forEach(x => vistas.add(x.id)); t.remove(); };
 }
 
-nav.onclick = e => { const b = e.target.closest('[data-tab]'); if (!b) return; S.tab = b.dataset.tab; S.chat = null; S.editando = false; S.nuevo = null; pintar(); };
+nav.onclick = e => { const b = e.target.closest('[data-tab]'); if (!b) return; if (S.tab !== b.dataset.tab) sonar('pestana'); S.tab = b.dataset.tab; S.chat = null; S.editando = false; S.nuevo = null; pintar(); };
 
 // ---------- Cambiar de pestaña deslizando con el dedo ----------
 // No actúa dentro de un chat (ahí se desliza para responder), al editar el plan, en los campos ni en las tablas que se mueven de lado.
@@ -1180,7 +1238,7 @@ nav.onclick = e => { const b = e.target.closest('[data-tab]'); if (!b) return; S
     const { ts, i, dx } = des, sig = ts[i + (dx < 0 ? 1 : -1)], rapido = Math.abs(dx) > 40 && Date.now() - t0 < 250; fin = Date.now();
     if (!sig || (Math.abs(dx) < 80 && !rapido)) return suelta();
     des = null; main.style.transform = main.style.opacity = '';
-    S.tab = sig[0]; S.nuevo = null; pintar(); main.classList.remove('anima');
+    sonar('pestana'); S.tab = sig[0]; S.nuevo = null; pintar(); main.classList.remove('anima');
     const cl = dx < 0 ? 'por-der' : 'por-izq'; main.classList.remove('por-der', 'por-izq'); void main.offsetWidth; main.classList.add(cl); setTimeout(() => main.classList.remove(cl), 300);
   });
   main.addEventListener('pointercancel', () => { if (des) suelta(); cand = false; });
@@ -1297,7 +1355,7 @@ function pintaDispo() {
     ${no.length ? `<p><b class="mal">No pueden:</b> ${nombres(no)}</p>` : ''}
     ${sin.length && DP.mons ? `<p><b>Sin responder:</b> ${nombres(sin)}</p>` : ''}
     ${DP.mons && si.length < 2 ? `<p class="aviso-dispo">⚠️ ${si.length ? 'Solo puede ir un monitor' : 'Todavía no hay ningún monitor confirmado'}.</p>` : ''}`;
-  el.querySelectorAll('[data-puede]').forEach(b => b.onclick = () => B.marcarDisponible(DP.fecha, b.dataset.puede === '1').catch(x => alertar(msgErr(x))));
+  el.querySelectorAll('[data-puede]').forEach(b => b.onclick = () => { sonar(b.dataset.puede === '1' ? 'va' : 'nova'); B.marcarDisponible(DP.fecha, b.dataset.puede === '1').catch(x => alertar(msgErr(x))); });
 }
 function cortarAsistencia() { AS.off?.(); AS.offN?.(); AS.offA?.(); Object.assign(AS, { listo: false, off: null, offN: null, offA: null, resp: {}, ninos: null }); }
 function asistencia(fecha) {
@@ -1396,6 +1454,7 @@ function pintaAsis() {
     if (AS.resp[b.dataset.k]?.va === va) return;
     el.querySelectorAll(`[data-k="${CSS.escape(b.dataset.k)}"]`).forEach(x => x.disabled = true);
     try {
+      sonar(va ? 'va' : 'nova');
       await B.marcar(AS.fecha, b.dataset.k, b.dataset.n, va);
     } catch (x) { alertar(msgErr(x)); pintaAsis(); }
   });
@@ -1433,6 +1492,7 @@ function verEquipos() {
     const v = van(), n = num; for (let i = v.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [v[i], v[j]] = [v[j], v[i]]; }
     const grupos = Array.from({ length: n }, (_, i) => ({ ninos: v.filter((_, j) => j % n === i).sort((a, b) => a.n.localeCompare(b.n, 'es')) }));
     q('#eq-err').textContent = ''; q('#eq-ya').disabled = true;
+    sonar('dados');
     try { await B.guardarEquipos(fecha, grupos); } catch (x) { q('#eq-err').textContent = msgErr(x); }
     q('#eq-ya').disabled = false;
   };
@@ -1509,10 +1569,14 @@ function vPerdidos() {
   }));
 }
 
+let planVisto = {};
 function vPlan() {
   main.innerHTML = `<div id="tarj"><div id="guia"></div>${tarjetaTelefono()}${guiaHace() ? '' : tarjetaAvisos()}</div><div id="plan"></div><section class="bloque perdidos" id="perd" hidden></section>`; montarTarjetaAvisos(); montarTarjetaTelefono();
   apuntarme(); pintaGuia();
-  escuchar(B.oirPlan(p => { S.plan = p; if (!S.editando) pintaPlan(); }));
+  escuchar(B.oirPlan(p => {
+    // Plan de otra fecha desde la última vez que lo vio en esta sesión: es uno nuevo (si solo se ha movido de día, no)
+    if (planVisto.uid === S.yo.uid && p && p.fecha !== planVisto.fecha && !p.antes?.fecha) sonar('plan');
+    planVisto = { uid: S.yo.uid, fecha: p?.fecha || null }; S.plan = p; if (!S.editando) pintaPlan(); }));
   vPerdidos();
 }
 // Qué ha cambiado desde que se publicó: guarda el primer valor de la fecha, las horas y el lugar («antes»).
@@ -1765,6 +1829,7 @@ function vChat() {
   const corregir = m => { edita = m; resp = null; pintaResp(); const i = $('#m-txt'); i.value = m.texto; i.focus(); };
   const borrar = async id => {
     const eraUltimo = ms.at(-1)?.id === id;
+    sonar('borrar');
     await B.borrarMensaje(c.ruta, id, eraUltimo ? ms.at(-2)?.texto || '' : undefined);
     if (puedeFijar && fijado?.id === id) await B.fijar(c.ruta[1], null);
   };
@@ -1780,7 +1845,7 @@ function vChat() {
     const mia = m.reac?.[S.yo.uid]?.e, esFijo = fijado?.id === m.id;
     const d = ventana('Opciones del mensaje', `<p class="trozo">${esc(m.texto)}</p><div class="emojis" role="group" aria-label="Reaccionar">${EMOJIS.map(e => `<button data-e="${e}" class="${e === mia ? 'on' : ''}" aria-label="${e === mia ? 'Quitar' : 'Reaccionar con'} ${e}">${e}</button>`).join('')}</div>
       <div class="ops"><button class="btn claro" data-op="resp">Responder</button><button class="btn claro" data-op="copia">Copiar el texto</button>${aTiempo(m) ? `<button class="btn claro" data-op="corrige">Corregir</button><button class="btn claro" data-op="borra" style="color:#c62828">Borrar para todos</button><p class="ayuda" style="text-align:center">Puedes hacerlo durante ${MIN_CORREGIR} minutos.</p>` : ''}${puedeFijar ? `<button class="btn claro" data-op="fija">${esFijo ? 'Quitar de fijado' : '📌 Fijar arriba del grupo'}</button>` : ''}<button class="btn claro" data-cierra>Cerrar</button></div>`);
-    d.querySelectorAll('[data-e]').forEach(b => b.onclick = () => { d.remove(); B.reaccionar(c.ruta, m.id, b.dataset.e === mia ? '' : b.dataset.e).catch(x => alertar(msgErr(x))); });
+    d.querySelectorAll('[data-e]').forEach(b => b.onclick = () => { d.remove(); if (b.dataset.e !== mia) sonar('pop'); B.reaccionar(c.ruta, m.id, b.dataset.e === mia ? '' : b.dataset.e).catch(x => alertar(msgErr(x))); });
     d.querySelectorAll('[data-op]').forEach(b => b.onclick = () => {
       d.remove();
       if (b.dataset.op === 'resp') responderA(m);
@@ -1890,6 +1955,9 @@ function vChat() {
     if (!linea && leidoAlAbrir !== null && Date.now() - alAbrir < 3000) { linea = ms.find(m => m.creado >= leidoAlAbrir && m.autor !== S.yo.uid)?.id || null; aLinea = !!linea; }
     const citado = r => { const o = ms.find(x => x.id === r.id); return o ? o.texto : ms.length < 300 ? 'Mensaje borrado' : r.texto; };
     const primera = !vistos.size; let hayNuevo = primera;
+    // Mensajes de otros que llegan con el chat abierto (no los que se cargan al abrirlo)
+    const llegan = Date.now() - alAbrir > 2500 ? ms.filter(m => m.id && !vistos.has(m.id) && m.autor !== S.yo.uid && Date.now() - m.creado < 120000) : [];
+    if (llegan.length) sonar(llegan.some(m => m.menc?.[S.yo.uid]) ? 'mencion' : 'llega');
     box.innerHTML = ms.length ? ms.map((m, i) => {
       const d = diaTxt(m.creado), mio = m.autor === S.yo.uid, seguido = prev === m.autor && dia === d && m.id !== linea;
       const sig = ms[i + 1], ultimo = !sig || sig.autor !== m.autor || diaTxt(sig.creado) !== d;
@@ -1945,6 +2013,7 @@ function vChat() {
     i.value = '';
     const r = resp; resp = null; pintaResp();
     const mm = [...menc].filter(([, n]) => t.includes('@' + n)), mObj = mm.length ? Object.fromEntries(mm) : null; menc.clear(); sug.hidden = true;
+    sonar('enviar');
     try { await B.enviar(c.ruta, t, c.nuevo, r, mObj); c.nuevo = null; } catch (x) { i.value = t; resp = r; mm.forEach(([u, n]) => menc.set(u, n)); pintaResp(); alertar(msgErr(x)); }
   };
   if (matchMedia('(pointer:fine)').matches) $('#m-txt').focus();
@@ -2377,7 +2446,7 @@ if ('serviceWorker' in navigator && isSecureContext) {
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (!recargada && navigator.serviceWorker.controller) { recargada = true; location.reload(); } });
 }
 // Comprueba si hay una versión publicada más nueva que la abierta (al abrir y al volver a la app) y, si la hay, recarga.
-const VERSION_APP = '2026-12-15-21';
+const VERSION_APP = '2026-12-16-1';
 async function mirarVersion() {
   try {
     const v = (await fetch('version.json', { cache: 'no-store' }).then(r => r.json())).v;
@@ -2463,7 +2532,9 @@ function verAvisos() {
         : ios ? 'En iPhone los avisos solo funcionan con la app instalada: Safari → Compartir → «Añadir a pantalla de inicio». Luego ábrela desde el icono y actívalos aquí.'
         : p === 'no' ? 'Este navegador no permite avisos.' : 'Desactivados. Actívalos para que te llegue un aviso ' + queAvisa()}</p>
       <p class="ayuda">Los avisos son de cada dispositivo: actívalos en cada móvil donde quieras recibirlos. Pueden tardar unos minutos en llegar.</p>
+      <div class="son-fila"><div><b>Sonidos de la app</b><small>Al enviar, al marcar «Va»… Solo con la app abierta.</small></div><button class="interr" id="av-son" role="switch" aria-checked="${sonidosOn()}" aria-label="Sonidos de la app"><i></i></button></div>
       <div class="botones">${on ? '<button class="btn claro" id="av-off">Desactivar</button>' : p !== 'denied' && p !== 'no' && !ios ? '<button class="btn" id="av-on">Activar avisos</button>' : ''}<button class="btn claro" id="av-x">Cerrar</button></div></div>`;
+    d.querySelector('#av-son').onclick = e => { const on = !sonidosOn(); lsP('zarco-sonidos', on ? '' : 'off'); e.currentTarget.setAttribute('aria-checked', on); if (on) sonar('va'); };
     d.querySelector('#av-x').onclick = () => d.remove();
     const on1 = d.querySelector('#av-on'); if (on1) on1.onclick = async () => { on1.disabled = true; const r = await activarAvisos(); avisoResultado(r); $('#t-avisos')?.remove(); pinta(); pintaGuia(); };
     const off = d.querySelector('#av-off'); if (off) off.onclick = async () => { off.disabled = true; await desactivarAvisos(); pinta(); };
