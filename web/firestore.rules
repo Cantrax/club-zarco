@@ -243,10 +243,19 @@ service cloud.firestore {
       }
     }
 
-    // Código de un chat de familias → id del chat. Se puede consultar un código concreto, pero no listarlos.
+    // Códigos para entrar en un grupo de familias. Cada uno vale una sola vez: se gasta en la misma operación en la que la familia entra.
+    // Los de antes (sin «unUso») ya no sirven. Una familia puede consultar un código concreto, pero no listarlos.
     match /codigos/{codigo} {
       allow get: if dentro() && activo();
-      allow create: if esMonitor() && nuevo().keys().hasOnly(['chatId', 'nombre']);
+      allow list: if esMonitor();
+      allow create: if esMonitor() && nuevo().keys().hasOnly(['chatId', 'nombre', 'para', 'creado', 'unUso'])
+        && nuevo().chatId is string && nuevo().nombre is string && nuevo().unUso == true
+        && nuevo().para is string && nuevo().para.size() <= 60 && nuevo().creado == request.time;
+      allow update: if dentro() && activo() && resource.data.get('unUso', false) == true && resource.data.get('usadoPor', null) == null
+        && nuevo().diff(resource.data).affectedKeys().hasOnly(['usadoPor', 'usadoNombre', 'usado'])
+        && nuevo().usadoPor == request.auth.uid && nuevo().usado == request.time
+        && nuevo().usadoNombre is string && nuevo().usadoNombre.size() <= 80
+        && getAfter(/databases/$(database)/documents/chats/$(resource.data.chatId)/miembros/$(request.auth.uid)).data.codigo == codigo;
       allow delete: if esMonitor();
     }
 
@@ -254,19 +263,21 @@ service cloud.firestore {
     match /chats/{chat} {
       function miembro() { return dentro() && activo() && exists(/databases/$(database)/documents/chats/$(chat)/miembros/$(request.auth.uid)); }
       allow read: if esMonitor() || miembro();
-      allow create: if esMonitor() && nuevo().creador == request.auth.uid
-        && exists(/databases/$(database)/documents/codigos/$(nuevo().codigo)) == false;
+      allow create: if esMonitor() && nuevo().creador == request.auth.uid;
       allow update: if esMonitor()
         || (miembro() && nuevo().diff(resource.data).affectedKeys().hasOnly(['ultimo', 'actualizado']));
       allow delete: if esAdmin();
 
       match /miembros/{uid} {
         allow read: if esMonitor() || (dentro() && request.auth.uid == uid);
-        // Para entrar hay que dar el código correcto de este chat.
+        // Para entrar hay que dar un código de este chat sin usar, y gastarlo a la vez.
         allow create: if dentro() && request.auth.uid == uid && miRol() == 'padre' && activo()
           && nuevo().keys().hasOnly(['codigo', 'nombre', 'telefono', 'creado'])
           && nuevo().codigo is string
-          && get(/databases/$(database)/documents/codigos/$(nuevo().codigo)).data.chatId == chat;
+          && get(/databases/$(database)/documents/codigos/$(nuevo().codigo)).data.chatId == chat
+          && get(/databases/$(database)/documents/codigos/$(nuevo().codigo)).data.get('unUso', false) == true
+          && get(/databases/$(database)/documents/codigos/$(nuevo().codigo)).data.get('usadoPor', null) == null
+          && getAfter(/databases/$(database)/documents/codigos/$(nuevo().codigo)).data.usadoPor == request.auth.uid;
         // Sale la propia familia, o la saca un monitor.
         allow delete: if esMonitor() || (dentro() && request.auth.uid == uid);
       }

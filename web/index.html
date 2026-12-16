@@ -163,9 +163,14 @@ header{transition:opacity .12s linear,transform .12s linear;position:relative;z-
 .lista small{color:var(--mut);font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;grid-column:2}
 .lista em{font-style:normal;font-size:13px;color:var(--mut);grid-row:1;grid-column:3}
 .cod{font-family:Outfit,sans-serif;letter-spacing:.08em;background:light-dark(#eaf6fd,#0f2a3a);color:var(--blue);border-radius:8px;padding:3px 8px;font-size:14px;font-weight:600}
-.nuevo{margin:16px 20px;border:2px dashed var(--blue);border-radius:18px;padding:18px;text-align:center}
-.nuevo .codigo{font-family:Outfit,sans-serif;font-size:42px;font-weight:700;letter-spacing:.14em;color:var(--blue);margin:6px 0}
-.nuevo p{margin:0;color:var(--mut);font-size:14px}
+.enlace.cods-g{font-size:14px;min-height:32px}
+.cods{max-height:88dvh;overflow-y:auto}.cods h2{font-size:22px;margin-bottom:4px}.cods .ayuda{margin:0 0 4px}
+.cods form{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.cods form label{flex-basis:100%;margin:0}.cods form input{flex:1;min-width:0}
+.cods-t{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px}.cods-t h3{font-size:17px;margin:0}
+.cods-l{list-style:none;margin:4px 0 0;padding:0}.cods-l li{display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px;padding:8px 0;border-bottom:1px solid var(--line)}
+.cods-l small{flex:1;min-width:0;color:var(--mut);font-size:14px}.cods-l li>div{display:flex;gap:18px;flex-basis:100%}.cods-l .enlace{font-size:14px;min-height:36px;display:inline-flex;align-items:center}
+.cods-l .us .cod{background:var(--soft);color:var(--mut);text-decoration:line-through}
+.cods summary{padding:12px 0;cursor:pointer;font-weight:600}.cods #k-x{margin-top:12px}
 
 /* Chat */
 .chat{display:flex;flex-direction:column;height:100%}
@@ -626,6 +631,7 @@ const hijoClave = h => h.clave || claveNino(h.nombre, h.apellido);
 const hijoNombre = h => h.apellido ? `${h.nombre} ${h.apellido}` : h.nombre;
 const claveDeNombre = nombre => { const w = String(nombre || '').trim().split(/\s+/); return claveNino(w[0], w[1]); };
 const correoOk = c => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(c);
+const COD_NO = 'Ese código no existe. Revisa que esté bien escrito.', COD_USADO = 'Ese código ya se ha usado. Pide uno nuevo a los monitores.';
 const nuevoCodigo = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), b => ALFA[b % ALFA.length]).join('');
 
 /* ---------- Backend de prueba (en memoria) ---------- */
@@ -642,7 +648,7 @@ function demoBackend() {
         { autor: 'm2', nombre: 'Pablo Gil', rol: 'monitor', texto: 'Buenas Javier, el viernes Lucía puede salir 10 minutos antes si lo necesitáis.', creado: ahora - 200 * min }] }
     },
     chats: {
-      c1: { nombre: 'Familias 1º ESO', codigo: 'ZK4P7Q', creado: ahora - 9000 * min, msgs: [
+      c1: { nombre: 'Familias 1º ESO', creado: ahora - 9000 * min, msgs: [
         { autor: 'monitor-demo', nombre: 'Marta', rol: 'monitor', texto: 'Buenas tardes. Este viernes la recogida es a las 20:30 en la puerta del colegio.', creado: ahora - 120 * min },
         { autor: 'p2', nombre: 'Ana Ruiz', rol: 'padre', texto: '¡Perfecto, gracias!', creado: ahora - 95 * min }] }
     },
@@ -655,6 +661,7 @@ function demoBackend() {
       'a2': { nombre: 'Hugo Sanz', usuario: 'hugo.sanz', clave: 'hugo.sanz', rol: 'alumno', bloqueado: true },
       'a3': { nombre: 'Daniel Ortega Ruiz', usuario: 'daniel.ortega.ruiz', clave: 'daniel.ortega', rol: 'alumno' }
     },
+    codigos: { ZK4P7Q: { chatId: 'c1', para: 'Familia Vega', creado: ahora - 60 * min }, H7MW3K: { chatId: 'c1', para: 'Familia Ruiz', creado: ahora - 8000 * min, usadoPor: 'p2', usadoNombre: 'Ana Ruiz' } },
     codigosMonitor: { ZARCO2026: { usadoPor: 'm2', para: 'Pablo Gil' } },
     solicitudes: {
       s1: { nombre: 'Irene Vega', correo: 'irene@ejemplo.com', telefono: '600 123 456', mensaje: 'Soy la nueva monitora de 2º ESO.', creado: ahora - 30 * min, estado: 'pendiente' },
@@ -773,16 +780,22 @@ function demoBackend() {
     oirPrivados: cb => oir(() => cb(Object.entries(db.privados).filter(([, c]) => yo.admin || c.monitor === yo.uid || c.persona === yo.uid)
       .map(([id, c]) => ({ id, ...c, msgs: undefined, ...ult(c) })).sort((a, b) => b.actualizado - a.actualizado))),
     oirPersonas: cb => oir(() => cb(Object.entries(db.usuarios).filter(([, u]) => ['padre', 'alumno'].includes(u.rol)).map(([id, u]) => ({ id, ...u })))),
-    async crearChat(nombre) { const id = 'c' + Date.now(), codigo = nuevoCodigo(); db.chats[id] = { nombre, codigo, creado: Date.now(), msgs: [] }; emit(); return { id, codigo }; },
+    async crearChat(nombre) { const id = 'c' + Date.now(); db.chats[id] = { nombre, creado: Date.now(), msgs: [] }; emit(); return { id }; },
+    oirCodigos: (id, cb) => oir(() => cb(Object.entries(db.codigos).filter(([, x]) => x.chatId === id).map(([k, x]) => ({ id: k, ...x })))),
+    async crearCodigos(id, nombre, n, para = '') { for (let i = 0; i < n; i++) db.codigos[nuevoCodigo()] = { chatId: id, para, creado: Date.now() + i }; emit(); },
+    async borrarCodigo(k) { delete db.codigos[k]; emit(); },
     oirChats: cb => oir(() => cb(yo.rol === 'monitor'
-      ? Object.entries(db.chats).map(([id, c]) => ({ id, nombre: c.nombre, codigo: c.codigo, ...ult(c) })).sort((a, b) => b.actualizado - a.actualizado)
+      ? Object.entries(db.chats).map(([id, c]) => ({ id, nombre: c.nombre, ...ult(c) })).sort((a, b) => b.actualizado - a.actualizado)
       : yo.chats.map(c => ({ ...c, ...(db.chats[c.id] ? ult(db.chats[c.id]) : {}) })))),
     async unirse(codigo) {
-      const e = Object.entries(db.chats).find(([, c]) => c.codigo === codigo);
-      if (!e) throw { mensaje: 'Ese código no existe. Revisa que esté bien escrito.' };
-      if (!yo.chats.some(c => c.id === e[0])) yo.chats.push({ id: e[0], nombre: e[1].nombre });
-      (db.miembros[e[0]] ||= {})[yo.uid] = { nombre: yo.nombre, telefono: yo.telefono || '' };
-      emit(); return { id: e[0], nombre: e[1].nombre };
+      const k = db.codigos[codigo], ch = k && db.chats[k.chatId];
+      if (!ch) throw { mensaje: COD_NO };
+      const r = { id: k.chatId, nombre: ch.nombre };
+      if (yo.chats.some(c => c.id === r.id)) return r;
+      if (k.usadoPor) throw { mensaje: COD_USADO };
+      yo.chats.push({ ...r }); Object.assign(k, { usadoPor: yo.uid, usadoNombre: yo.nombre });
+      (db.miembros[r.id] ||= {})[yo.uid] = { nombre: yo.nombre, telefono: yo.telefono || '', codigo };
+      emit(); return r;
     },
     async sacarDeChat(id, uid) { delete db.miembros[id]?.[uid]; emit(); },
     async salirChat(id) { yo.chats = yo.chats.filter(c => c.id !== id); delete db.miembros[id]?.[yo.uid]; emit(); }
@@ -948,7 +961,11 @@ async function firebaseBackend(cfg, adminUid) {
     nuevoPerdido: (texto, donde) => alaCola(F.setDoc(F.doc(F.collection(db, 'perdidos')), { texto, donde, creado: F.serverTimestamp(), por: yo.uid, porNombre: yo.nombre })),
     reclamar: (id, si) => alaCola(F.updateDoc(F.doc(db, 'perdidos', id), { reclama: si ? { uid: yo.uid, nombre: yo.nombre } : F.deleteField() })),
     borrarPerdido: id => alaCola(F.deleteDoc(F.doc(db, 'perdidos', id))),
-    async borrarChat(id, codigo) { const b = F.writeBatch(db); b.delete(F.doc(db, 'chats', id)); if (codigo) b.delete(F.doc(db, 'codigos', codigo)); await b.commit(); },
+    async borrarChat(id) {
+      const cs = await F.getDocs(F.query(F.collection(db, 'codigos'), F.where('chatId', '==', id)));
+      await Promise.all(cs.docs.map(d => F.deleteDoc(d.ref)));
+      await F.deleteDoc(F.doc(db, 'chats', id));
+    },
     oirUsuarios: cb => F.onSnapshot(F.collection(db, 'usuarios'), s => cb(s.docs.map(d => { const x = datos(d); return { id: d.id, ...x, creado: ms(x.creado) }; })), () => cb([])),
     async cambiarUsuario(id, c) {
       await F.updateDoc(F.doc(db, 'usuarios', id), c);
@@ -1035,14 +1052,17 @@ async function firebaseBackend(cfg, adminUid) {
     async ponerClave(clave) { await F.updateDoc(F.doc(db, 'usuarios', yo.uid), { clave }); yo.clave = clave; },
     oirPersonas: cb => F.onSnapshot(F.query(F.collection(db, 'usuarios'), F.where('rol', 'in', ['padre', 'alumno'])), s => cb(s.docs.map(d => ({ id: d.id, ...datos(d) }))), () => cb([])),
     async crearChat(nombre) {
-      let codigo = nuevoCodigo();
-      while ((await F.getDoc(F.doc(db, 'codigos', codigo))).exists()) codigo = nuevoCodigo();
-      const ref = F.doc(F.collection(db, 'chats')), b = F.writeBatch(db);
-      b.set(ref, { nombre, codigo, creador: yo.uid, creado: F.serverTimestamp(), actualizado: F.serverTimestamp(), ultimo: '' });
-      b.set(F.doc(db, 'codigos', codigo), { chatId: ref.id, nombre });
-      await b.commit();
-      return { id: ref.id, codigo };
+      const ref = F.doc(F.collection(db, 'chats'));
+      await F.setDoc(ref, { nombre, creador: yo.uid, creado: F.serverTimestamp(), actualizado: F.serverTimestamp(), ultimo: '' });
+      return { id: ref.id };
     },
+    // Códigos para entrar en un grupo: de un solo uso. Los anteriores (sin «unUso») ya no valen y no se enseñan.
+    oirCodigos: (id, cb) => F.onSnapshot(F.query(F.collection(db, 'codigos'), F.where('chatId', '==', id)),
+      s => cb(s.docs.map(d => { const x = datos(d); return { id: d.id, ...x, creado: ms(x.creado) }; }).filter(x => x.unUso)), () => cb([])),
+    // Uno a uno y no en lote: las reglas limitan cuántos documentos se pueden consultar en un mismo lote.
+    crearCodigos: (id, nombre, n, para = '') => Promise.all(Array.from({ length: n }, () =>
+      F.setDoc(F.doc(db, 'codigos', nuevoCodigo()), { chatId: id, nombre, para, creado: F.serverTimestamp(), unUso: true }))),
+    borrarCodigo: k => F.deleteDoc(F.doc(db, 'codigos', k)),
     oirChats(cb) {
       if (yo.rol === 'monitor') return F.onSnapshot(F.query(F.collection(db, 'chats'), F.orderBy('actualizado', 'desc')),
         s => cb(s.docs.map(d => { const x = datos(d); return { id: d.id, ...x, actualizado: ms(x.actualizado) }; })), () => cb([]));
@@ -1062,11 +1082,15 @@ async function firebaseBackend(cfg, adminUid) {
     },
     async unirse(codigo) {
       const s = await F.getDoc(F.doc(db, 'codigos', codigo));
-      if (!s.exists()) throw { mensaje: 'Ese código no existe. Revisa que esté bien escrito.' };
-      const { chatId, nombre } = s.data(), b = F.writeBatch(db);
+      if (!s.exists()) throw { mensaje: COD_NO };
+      const { chatId, nombre, unUso, usadoPor } = s.data(), b = F.writeBatch(db);
+      if ((yo.chats || []).some(c => c.id === chatId)) return { id: chatId, nombre };   // ya está dentro: no se gasta
+      if (!unUso) throw { mensaje: 'Ese código es de los antiguos y ya no vale. Pide uno nuevo a los monitores.' };
+      if (usadoPor) throw { mensaje: COD_USADO };
       b.set(F.doc(db, 'chats', chatId, 'miembros', yo.uid), { codigo, nombre: yo.nombre, telefono: yo.telefono || '', creado: F.serverTimestamp() });
       b.update(F.doc(db, 'usuarios', yo.uid), { chats: F.arrayUnion({ id: chatId, nombre }) });
-      await b.commit();
+      b.update(F.doc(db, 'codigos', codigo), { usadoPor: yo.uid, usadoNombre: yo.nombre, usado: F.serverTimestamp() });
+      try { await b.commit(); } catch (e) { throw e.code === 'permission-denied' ? { mensaje: 'No se ha podido entrar con ese código. Puede que se acabe de usar: pide uno nuevo.' } : e; }
       return { id: chatId, nombre };
     },
     // Un monitor saca a una familia: deja de ser miembro y el chat se quita de la lista de esa familia.
@@ -1206,7 +1230,7 @@ function avisoAdmin(xs) {
   $('#t-x').onclick = () => { pend.forEach(x => vistas.add(x.id)); t.remove(); };
 }
 
-nav.onclick = e => { const b = e.target.closest('[data-tab]'); if (!b) return; if (S.tab !== b.dataset.tab) sonar('pestana'); S.tab = b.dataset.tab; S.chat = null; S.editando = false; S.nuevo = null; pintar(); };
+nav.onclick = e => { const b = e.target.closest('[data-tab]'); if (!b) return; if (S.tab !== b.dataset.tab) sonar('pestana'); S.tab = b.dataset.tab; S.chat = null; S.editando = false; pintar(); };
 
 // ---------- Cambiar de pestaña deslizando con el dedo ----------
 // No actúa dentro de un chat (ahí se desliza para responder), al editar el plan, en los campos ni en las tablas que se mueven de lado.
@@ -1238,7 +1262,7 @@ nav.onclick = e => { const b = e.target.closest('[data-tab]'); if (!b) return; i
     const { ts, i, dx } = des, sig = ts[i + (dx < 0 ? 1 : -1)], rapido = Math.abs(dx) > 40 && Date.now() - t0 < 250; fin = Date.now();
     if (!sig || (Math.abs(dx) < 80 && !rapido)) return suelta();
     des = null; main.style.transform = main.style.opacity = '';
-    sonar('pestana'); S.tab = sig[0]; S.nuevo = null; pintar(); main.classList.remove('anima');
+    sonar('pestana'); S.tab = sig[0]; pintar(); main.classList.remove('anima');
     const cl = dx < 0 ? 'por-der' : 'por-izq'; main.classList.remove('por-der', 'por-izq'); void main.offsetWidth; main.classList.add(cl); setTimeout(() => main.classList.remove(cl), 300);
   });
   main.addEventListener('pointercancel', () => { if (des) suelta(); cand = false; });
@@ -1675,14 +1699,14 @@ function lista(items, vacio, extra = () => '') {
   return `<ul class="lista">${items.map(c => `<li><button data-id="${esc(c.id)}"><span class="av">${ini(c.nombre)}</span><b>${esc(c.nombre)}</b><em>${extra(c)}</em><small>${esc(c.ultimo || 'Sin mensajes todavía')}</small>${nlHTML(c.id)}</button></li>`).join('')}</ul>`;
 }
 const abrirDesde = (items, sub) => main.querySelectorAll('.lista [data-id]').forEach(b => b.onclick = () => {
-  const c = items.find(x => x.id === b.dataset.id); S.chat = { ruta: [sub.col, c.id], titulo: c.nombre, sub: sub.txt(c), codigo: c.codigo }; pintar();
+  const c = items.find(x => x.id === b.dataset.id); S.chat = { ruta: [sub.col, c.id], titulo: c.nombre, sub: sub.txt(c) }; pintar();
 });
 
 function vChatsPadre() {
   main.innerHTML = `<section class="seccion"><h1>Chats</h1><p>Habla con los monitores y las demás familias de tu grupo.</p></section>
     <div class="caja"><form id="f-unir" novalidate><label for="u-cod" style="margin-top:0;flex-basis:100%">Entrar en un chat con su código</label>
       <input id="u-cod" maxlength="6" autocomplete="off" autocapitalize="characters" placeholder="Ej. ZK4P7Q" style="text-transform:uppercase;letter-spacing:.1em">
-      <button class="btn">Entrar</button><p class="error" id="u-err" role="alert" style="flex-basis:100%"></p></form></div>
+      <button class="btn">Entrar</button><p class="error" id="u-err" role="alert" style="flex-basis:100%"></p></form><p class="ayuda">Cada código vale una sola vez. Si el padre y la madre tenéis cuenta, pedid uno para cada uno.</p></div>
     <div id="lst"></div>`;
   $('#f-unir').onsubmit = async e => {
     e.preventDefault();
@@ -1698,31 +1722,64 @@ function vChatsPadre() {
 }
 
 function vFamilias() {
-  main.innerHTML = `<section class="seccion"><h1>Chats con familias</h1><p>Crea un chat por grupo y pasa su código a los padres para que entren.</p></section>
-    <div id="nuevo"></div>
+  main.innerHTML = `<section class="seccion"><h1>Chats con familias</h1><p>Crea un chat por grupo y dale a cada familia su código para entrar. Cada código vale una sola vez.</p></section>
     <div class="caja"><form id="f-chat" novalidate><label for="c-nom" style="margin-top:0;flex-basis:100%">Nuevo chat</label>
       <input id="c-nom" maxlength="60" placeholder="Ej. Familias 2º ESO"><button class="btn">Crear</button>
       <p class="error" id="c-err" role="alert" style="flex-basis:100%"></p></form></div>
     <div id="lst"></div>`;
-  const pintaNuevo = () => {
-    const n = S.nuevo; if (!n) return $('#nuevo').innerHTML = '';
-    $('#nuevo').innerHTML = `<div class="nuevo"><p>Código del chat «${esc(n.nombre)}»</p><div class="codigo">${esc(n.codigo)}</div><p>Mándaselo a las familias: lo escriben en la pestaña Chats.</p>
-      <div class="botones" style="justify-content:center"><button class="btn" id="n-copia">Copiar código</button><button class="btn claro" id="n-ok">Hecho</button></div></div>`;
-    $('#n-copia').onclick = async e => { try { await navigator.clipboard.writeText(n.codigo); e.target.textContent = 'Copiado'; } catch { e.target.textContent = 'Cópialo a mano'; } };
-    $('#n-ok').onclick = () => { S.nuevo = null; pintaNuevo(); };
-  };
-  pintaNuevo();
   $('#f-chat').onsubmit = async e => {
     e.preventDefault();
     const nombre = $('#c-nom').value.trim();
     if (!nombre) return $('#c-err').textContent = 'Ponle un nombre al chat.';
-    try { const r = await B.crearChat(nombre); S.nuevo = { nombre, codigo: r.codigo }; $('#c-nom').value = ''; $('#c-err').textContent = ''; pintaNuevo(); }
+    try { const r = await B.crearChat(nombre); $('#c-nom').value = ''; $('#c-err').textContent = ''; abrirCodigos(r.id, nombre); }
     catch (x) { $('#c-err').textContent = msgErr(x); }
   };
   escuchar(B.oirChats(items => {
-    $('#lst').innerHTML = lista(items, 'Todavía no has creado ningún chat.', c => `<span class="cod">${esc(c.codigo)}</span>`);
-    abrirDesde(items, { col: 'chats', txt: c => 'Código ' + c.codigo });
+    $('#lst').innerHTML = lista(items, 'Todavía no has creado ningún chat.', c => cuando(c.actualizado));
+    abrirDesde(items, { col: 'chats', txt: () => 'Chat de familias y monitores' });
   }));
+}
+
+// Códigos para entrar en un grupo (monitores): crear uno o varios, repartirlos y ver quién ha usado cada uno.
+const MAX_CODIGOS = 40;
+function abrirCodigos(id, nombre) {
+  const d = document.createElement('div'); d.className = 'velo'; let cs = [], dentroYa = null;
+  const invita = k => `Hola${k.para ? ', ' + k.para : ''}. Este es tu código para entrar en «${nombre}» en la app del Club Zarco: ${k.id}. Entra en ${location.origin}, elige Padre o madre y escríbelo en la pestaña Grupos. Solo vale una vez.`;
+  d.innerHTML = `<div class="dialogo cods" role="dialog" aria-modal="true" aria-label="Códigos del grupo"><h2>Códigos de «${esc(nombre)}»</h2>
+    <p class="ayuda">Cada código vale para una sola cuenta. Si el padre y la madre tienen cada uno la suya, necesitan dos.</p>
+    <form id="k-uno" novalidate><label for="k-para">Para quién (opcional)</label><input id="k-para" maxlength="60" autocomplete="off" placeholder="Ej. Familia Ruiz"><button class="btn">Crear código</button></form>
+    <form id="k-var" novalidate><label for="k-n">Crear varios de golpe</label><input id="k-n" type="number" inputmode="numeric" min="2" max="${MAX_CODIGOS}" placeholder="Ej. 20"><button class="btn claro">Crear varios</button></form>
+    <p class="error" id="k-err" role="alert"></p><div id="k-lst"><p class="ayuda">Cargando…</p></div><button class="btn claro ancho" id="k-x">Cerrar</button></div>`;
+  document.body.append(d);
+  const q = x => d.querySelector(x), err = t => q('#k-err').textContent = t;
+  const pinta = () => {
+    const abierto = q('details')?.open, orden = [...cs].sort((a, b) => b.creado - a.creado), sin = orden.filter(k => !k.usadoPor), usados = orden.filter(k => k.usadoPor);
+    q('#k-lst').innerHTML = `<div class="cods-t"><h3>Sin usar (${sin.length})</h3>${sin.length > 1 ? '<button type="button" class="enlace" data-todos>Copiar todos</button>' : ''}</div>
+      ${sin.length ? `<ul class="cods-l">${sin.map(k => `<li><span class="cod">${esc(k.id)}</span><small>${esc(k.para || 'Sin nombre')}</small>
+        <div><a class="enlace" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(invita(k))}">WhatsApp</a><button type="button" class="enlace" data-copia="${esc(k.id)}">Copiar</button><button type="button" class="enlace sale-g" data-quita="${esc(k.id)}">Borrar</button></div></li>`).join('')}</ul>` : '<p class="ayuda">No hay ninguno. Crea uno para cada familia que falte por entrar.</p>'}
+      ${usados.length ? `<details${abierto ? ' open' : ''}><summary>Usados (${usados.length})</summary><ul class="cods-l">${usados.map(k => `<li class="us"><span class="cod">${esc(k.id)}</span><small>${esc(k.usadoNombre || 'Una familia')}${dentroYa && !dentroYa.has(k.usadoPor) ? ' · ya no está en el grupo' : ''}</small></li>`).join('')}</ul></details>` : ''}`;
+  };
+  const fin = [B.oirCodigos(id, xs => { cs = xs; pinta(); }), B.oirMiembros(id, ms => { dentroYa = new Set(ms.map(m => m.id)); pinta(); })];
+  const cerrar = () => { fin.forEach(f => f?.()); d.remove(); };
+  const crear = async (f, n, para) => {
+    const b = f.querySelector('button'); b.disabled = true; err('');
+    try { await B.crearCodigos(id, nombre, n, para); f.reset(); } catch (x) { err(msgErr(x)); } finally { b.disabled = false; }
+  };
+  q('#k-uno').onsubmit = e => { e.preventDefault(); crear(e.target, 1, q('#k-para').value.trim()); };
+  q('#k-var').onsubmit = e => {
+    e.preventDefault(); const n = Number(q('#k-n').value);
+    if (!Number.isInteger(n) || n < 2 || n > MAX_CODIGOS) return err(`Pon un número entre 2 y ${MAX_CODIGOS}.`);
+    crear(e.target, n, '');
+  };
+  const copia = async (b, t) => { const antes = b.textContent; try { await navigator.clipboard.writeText(t); b.textContent = 'Copiado'; } catch { b.textContent = 'Cópialo a mano'; } setTimeout(() => { b.textContent = antes; }, 1800); };
+  d.onclick = e => {
+    if (e.target === d || e.target.closest('#k-x')) return cerrar();
+    const b = e.target.closest('button'); if (!b) return;
+    if ('todos' in b.dataset) return copia(b, cs.filter(k => !k.usadoPor).sort((a, z) => a.creado - z.creado).map(k => k.id + (k.para ? ' · ' + k.para : '')).join('\n'));
+    if (b.dataset.copia) return copia(b, b.dataset.copia);
+    if (b.dataset.quita) confirmar(`¿Borrar el código ${b.dataset.quita}? Ya no servirá para entrar.`, 'Borrar código', () => B.borrarCodigo(b.dataset.quita));
+  };
+  escuchar(() => d.isConnected && cerrar());
 }
 
 // Abre el chat privado de un monitor con una persona (si aún no existe, se crea con el primer mensaje).
@@ -1807,7 +1864,7 @@ const reacHTML = m => {
 function vChat() {
   const c = S.chat;
   main.innerHTML = `<div class="chat">
-    <div class="chat-cab">${c.fijo ? '' : `<button class="volver" id="volver" aria-label="Volver">${I.atras}</button>`}<span class="av">${ini(c.titulo)}</span><div style="flex:1"><b>${esc(c.titulo)}</b>${S.yo.rol === 'padre' && c.ruta[0] === 'chats' ? '<button type="button" class="enlace sale-g" id="sale-g">Salir del grupo</button>' : `<span>${esc(c.sub || '')}</span>`}</div>${S.yo.rol === 'monitor' && c.ruta[0] === 'chats' ? `<button class="volver" id="ver-fam" aria-label="Familias y teléfonos" title="Familias y teléfonos">${I.grupo}</button>` : ''}${S.yo.admin && c.ruta[0] === 'chats' ? `<button class="volver" id="borrar-chat" aria-label="Borrar este chat" title="Borrar este chat">${I.borrar}</button>` : ''}</div>
+    <div class="chat-cab">${c.fijo ? '' : `<button class="volver" id="volver" aria-label="Volver">${I.atras}</button>`}<span class="av">${ini(c.titulo)}</span><div style="flex:1"><b>${esc(c.titulo)}</b>${S.yo.rol === 'padre' && c.ruta[0] === 'chats' ? '<button type="button" class="enlace sale-g" id="sale-g">Salir del grupo</button>' : S.yo.rol === 'monitor' && c.ruta[0] === 'chats' ? '<button type="button" class="enlace cods-g" id="cods-g">Ver códigos</button>' : `<span>${esc(c.sub || '')}</span>`}</div>${S.yo.rol === 'monitor' && c.ruta[0] === 'chats' ? `<button class="volver" id="ver-fam" aria-label="Familias y teléfonos" title="Familias y teléfonos">${I.grupo}</button>` : ''}${S.yo.admin && c.ruta[0] === 'chats' ? `<button class="volver" id="borrar-chat" aria-label="Borrar este chat" title="Borrar este chat">${I.borrar}</button>` : ''}</div>
     <div class="fijado" id="fij" hidden></div>
     <div class="msgs" id="msgs"></div>
     <div class="resp-barra" id="resp-b" hidden></div>
@@ -1931,23 +1988,24 @@ function vChat() {
     document.body.append(d);
     const fin = B.oirMiembros(c.ruta[1], ms => {
       d.querySelector('#mb-lst').innerHTML = ms.length ? ms.sort((a, b) => String(a.nombre).localeCompare(String(b.nombre), 'es')).map(m => `<li><b>${esc(m.nombre)}</b>${m.telefono
-        ? `<span><a href="tel:${esc(m.telefono.replace(/\s/g, ''))}">${esc(m.telefono)}</a> · <a target="_blank" rel="noopener" href="https://wa.me/${telWa(m.telefono)}">WhatsApp</a></span>` : '<span>Sin teléfono</span>'}<button type="button" class="enlace sale-g" data-saca="${esc(m.id)}" data-n="${esc(m.nombre)}">Sacar del grupo</button></li>`).join('') : '<li>Todavía no ha entrado ninguna familia con el código.</li>';
+        ? `<span><a href="tel:${esc(m.telefono.replace(/\s/g, ''))}">${esc(m.telefono)}</a> · <a target="_blank" rel="noopener" href="https://wa.me/${telWa(m.telefono)}">WhatsApp</a></span>` : '<span>Sin teléfono</span>'}<button type="button" class="enlace sale-g" data-saca="${esc(m.id)}" data-n="${esc(m.nombre)}">Sacar del grupo</button></li>`).join('') : '<li>Todavía no ha entrado ninguna familia.</li>';
     });
     const cerrar = () => { fin(); d.remove(); };
     d.querySelector('.btn.claro.ancho').onclick = cerrar;
     d.onclick = e => {
       if (e.target === d) return cerrar();
       const b = e.target.closest('[data-saca]'); if (!b) return;
-      confirmar(`¿Sacar a ${b.dataset.n} de «${c.titulo}»? Dejará de ver el chat y de recibir sus avisos. Los mensajes que ha escrito se quedan. Ojo: si todavía tiene el código del grupo, podrá volver a entrar.`, 'Sacar del grupo', () => B.sacarDeChat(c.ruta[1], b.dataset.saca));
+      confirmar(`¿Sacar a ${b.dataset.n} de «${c.titulo}»? Dejará de ver el chat y de recibir sus avisos. Los mensajes que ha escrito se quedan. Su código ya está gastado: solo podrá volver si le dais uno nuevo.`, 'Sacar del grupo', () => B.sacarDeChat(c.ruta[1], b.dataset.saca));
     };
     escuchar(() => d.isConnected && cerrar());
   };
-  const sg = $('#sale-g'); if (sg) sg.onclick = () => confirmar(`¿Salir de «${c.titulo}»? Dejarás de ver sus mensajes y de recibir sus avisos. Los mensajes que has escrito se quedan. Para volver a entrar necesitarás el código del grupo.`, 'Salir del grupo', async () => {
+  const cg = $('#cods-g'); if (cg) cg.onclick = () => abrirCodigos(c.ruta[1], c.titulo);
+  const sg = $('#sale-g'); if (sg) sg.onclick = () => confirmar(`¿Salir de «${c.titulo}»? Dejarás de ver sus mensajes y de recibir sus avisos. Los mensajes que has escrito se quedan. Para volver a entrar necesitarás un código nuevo de los monitores.`, 'Salir del grupo', async () => {
     S.saliendo = true;
     try { await B.salirChat(c.ruta[1]); } finally { S.saliendo = false; }
     S.chat = null; S.tab = 'chats'; pintar();
   });
-  const bc = $('#borrar-chat'); if (bc) bc.onclick = () => confirmar(`Se borrará el chat «${c.titulo}» con todos sus mensajes y su código dejará de funcionar.`, 'Borrar chat', async () => { await B.borrarChat(c.ruta[1], c.codigo); S.chat = null; pintar(); });
+  const bc = $('#borrar-chat'); if (bc) bc.onclick = () => confirmar(`Se borrará el chat «${c.titulo}» con todos sus mensajes y sus códigos dejarán de funcionar.`, 'Borrar chat', async () => { await B.borrarChat(c.ruta[1]); S.chat = null; pintar(); });
   escuchar(B.oirMensajes(c.ruta, xs => {
     ms = xs; if (xs.length) cargado = true; if (fijado) pintaFijado();
     const abajo = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
@@ -2446,7 +2504,7 @@ if ('serviceWorker' in navigator && isSecureContext) {
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (!recargada && navigator.serviceWorker.controller) { recargada = true; location.reload(); } });
 }
 // Comprueba si hay una versión publicada más nueva que la abierta (al abrir y al volver a la app) y, si la hay, recarga.
-const VERSION_APP = '2026-12-16-1';
+const VERSION_APP = '2026-12-16-2';
 async function mirarVersion() {
   try {
     const v = (await fetch('version.json', { cache: 'no-store' }).then(r => r.json())).v;
@@ -2557,7 +2615,7 @@ async function arrancar() {
     catch { main.innerHTML = '<p class="vacio">No se ha podido conectar. Comprueba tu conexión y recarga.</p>'; return; }
   }
   fondoAnimado();
-  B.init(u => { S.yo = u; S.chat = null; S.precep = null; S.editando = false; S.nuevo = null; if (u) { S.tab = 'plan'; S.rolSel = u.rol; } pintar(); });
+  B.init(u => { S.yo = u; S.chat = null; S.precep = null; S.editando = false; if (u) { S.tab = 'plan'; S.rolSel = u.rol; } pintar(); });
 }
 arrancar().then(() => { ponerInstalar(); avisoRed(); });
 }

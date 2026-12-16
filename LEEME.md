@@ -9,8 +9,8 @@ App del club: el plan de cada viernes y los chats con familias y alumnos.
   - Dos alumnos no pueden tener el mismo nombre y apellidos: al segundo la app le pide añadir su segundo apellido.
   - Si un alumno olvida la contraseña no hay correo para recuperarla: borra su cuenta en Authentication (y su perfil en Admin) para que la cree de nuevo.
 - **Alumno**: el plan del viernes y **Mensajes**, los privados que le escriben los monitores (puede contestar, pero no empezar una conversación).
-- **Padre o madre**: el plan, sus **Grupos** (chats de familias en los que entra con un código de 6 caracteres) y **Mensajes** privados de los monitores.
-- **Monitor**: el plan (crearlo y editarlo), **Grupos** (crear chats de familias con su código) y **Privados**: escribir por privado a cualquier familia o alumno. Cada privado lo ven solo ese monitor, esa persona y el administrador.
+- **Padre o madre**: el plan, sus **Grupos** (chats de familias en los que entra con un código de 6 caracteres, de un solo uso) y **Mensajes** privados de los monitores.
+- **Monitor**: el plan (crearlo y editarlo), **Grupos** (crear chats de familias y sus códigos) y **Privados**: escribir por privado a cualquier familia o alumno. Cada privado lo ven solo ese monitor, esa persona y el administrador.
 
 ## Administrador
 
@@ -120,7 +120,7 @@ Los padres dan su teléfono al crear la cuenta. Los monitores lo ven en cada cha
 - `usuarios/{uid}`: rol, nombre y chats en los que ha entrado (padres).
 - `planes/viernes`: el plan actual.
 - `privados/{uidMonitor_uidPersona}/mensajes`: chats privados de un monitor con un padre o un alumno.
-- `chats/{id}/mensajes` y `chats/{id}/miembros`: chats de familias. `codigos/{código}` apunta a cada chat.
+- `chats/{id}/mensajes` y `chats/{id}/miembros`: chats de familias. `codigos/{código}` apunta a su chat y guarda quién lo ha usado.
 
 ## Teléfonos de los monitores
 
@@ -191,11 +191,15 @@ Los padres dan su teléfono al crear la cuenta. Los monitores lo ven en cada cha
 - **Mensajes sin leer:** número en la pestaña y en cada chat, y línea «Mensajes nuevos» al abrirlo. Hasta dónde ha leído cada uno se guarda en `lecturas/{uid}` (solo lo ve esa persona), así que vale para todos sus dispositivos. Al estrenarlo, todo lo anterior cuenta como leído. Al administrador no le cuentan los privados de otros monitores.
 - **Menciones:** en los grupos, al escribir @ salen los nombres. Los monitores pueden mencionar a cualquier familia del grupo; las familias, a los monitores y a quien ya haya escrito (no ven la lista de miembros). Se guarda en el mensaje como `menc: {uid: nombre}` y la notificación dice «📣 X te ha mencionado».
 - **Deslizar para responder:** arrastrar un mensaje hacia la derecha.
-- **Salir del grupo:** las familias tienen «Salir del grupo» debajo del nombre, en los chats de grupo. Deja de ser miembro (`chats/{id}/miembros/{uid}`) y el chat se quita de su lista; para volver necesita el código. Los monitores no salen: ven todos los grupos.
-- **Sacar a una familia:** los monitores, en un grupo → icono de las personas → «Sacar del grupo». Se borra de `miembros` y el chat se quita de su lista. Si conserva el código puede volver a entrar (el código no cambia).
+- **Salir del grupo:** las familias tienen «Salir del grupo» debajo del nombre, en los chats de grupo. Deja de ser miembro (`chats/{id}/miembros/{uid}`) y el chat se quita de su lista; para volver necesita un código nuevo. Los monitores no salen: ven todos los grupos.
+- **Sacar a una familia:** los monitores, en un grupo → icono de las personas → «Sacar del grupo». Se borra de `miembros` y el chat se quita de su lista. Su código ya está gastado: solo vuelve si le dais uno nuevo.
 - **Fondo de los chats:** dibujo suave con el logo y formas del club (SVG dentro del CSS de `.msgs`).
 - **Cambiar de pestaña deslizando:** con el dedo, hacia los lados. No actúa dentro de un chat, al editar el plan, en los campos ni en las tablas que se mueven de lado.
 
 ## Sonidos
 - 12 sonidos hechos con código (`SONIDOS` en index.html, sin archivos): enviar, mensaje que llega con el chat abierto, mención, Va / No va (y Puedo / No puedo), reaccionar, repartir equipos, plan nuevo, bienvenida, cambiar de pestaña, borrar un mensaje y error.
 - Se quitan en la campana → «Sonidos de la app» (`zarco-sonidos`, en cada dispositivo). Solo suenan con la app abierta; el navegador no deja sonar nada hasta el primer toque, así que la bienvenida puede no sonar. El sonido de las notificaciones lo pone el móvil.
+
+## Códigos de grupo de un solo uso
+- Dentro de un grupo, los monitores pulsan «Ver códigos» (bajo el nombre): crear uno (con «para quién»), crear hasta 40 de golpe, copiarlos, mandarlos por WhatsApp, borrar los que no se han usado y ver quién usó cada uno.
+- Cada código vale para una sola cuenta: se gasta en la misma operación en la que la familia entra (lo obligan las reglas de Firestore). Los códigos de antes, sin `unUso`, ya no valen; las familias que ya estaban dentro siguen.
