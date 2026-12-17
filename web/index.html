@@ -145,7 +145,8 @@ header{transition:opacity .12s linear,transform .12s linear;position:relative;z-
 .vacio h2{color:var(--ink);font-size:24px;margin-bottom:8px}
 .editor{padding:22px 20px 30px}
 .editor h2{font-size:26px;margin-bottom:6px}
-.fila{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:0 12px}
+.fechas-plan{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}.fechas-plan>*{min-width:0}.fechas-plan>:first-child{grid-column:1/-1}.fechas-plan input{width:100%;min-width:0}
+@media(min-width:620px){.fechas-plan{grid-template-columns:repeat(3,1fr)}.fechas-plan>:first-child{grid-column:auto}}
 .botones{display:flex;gap:10px;margin-top:20px;flex-wrap:wrap}
 
 /* Listas */
@@ -1705,7 +1706,7 @@ function pintaPlan() {
   if (p && mon) disponibilidad(p.fecha);
   const hz = el.querySelector('.cambios') || el.querySelector('.horas'); if (tj && hz) hz.after(tj);
   plegarHero();
-  const ed = $('#editar'); if (ed) ed.onclick = () => { S.editando = true; pintaEditor(); };
+  const ed = $('#editar'); if (ed) ed.onclick = () => { S.editando = true; pintaEditor(); main.scrollTop = 0; };
 }
 function pintaEditor() {
   const p = S.plan || { fecha: proxViernes(), quedada: '17:30', recogida: '20:00' }, el = $('#plan');
@@ -1714,7 +1715,7 @@ function pintaEditor() {
   el.innerHTML = `<form class="editor" id="f-plan" novalidate>
     <h2>Plan del viernes</h2><p class="ayuda">Lo verán todas las familias y los alumnos en cuanto lo guardes.</p>
     ${campo('titulo', 'Título del plan', 'text', 'placeholder="Por ejemplo: Tarde de cine y palomitas" required')}
-    <div class="fila">${campo('fecha', 'Fecha', 'date')}${campo('quedada', 'Hora de quedada', 'time')}${campo('recogida', 'Hora de recogida', 'time')}</div>
+    <div class="fechas-plan"><div>${campo('fecha', 'Fecha', 'date')}</div><div>${campo('quedada', 'Hora de quedada', 'time')}</div><div>${campo('recogida', 'Hora de recogida', 'time')}</div></div>
     ${campo('lugar', 'Lugar de quedada')}
     <label for="p-descripcion">Qué vamos a hacer</label><textarea id="p-descripcion" rows="4">${esc(p.descripcion || '')}</textarea>
     <label for="p-llevar">Qué llevar (una cosa por línea)</label><textarea id="p-llevar" rows="4">${esc(p.llevar || '')}</textarea>
@@ -1722,6 +1723,7 @@ function pintaEditor() {
     <p class="error" id="p-err" role="alert"></p>
     <div class="botones"><button class="btn" id="p-ok">Guardar y publicar</button><button type="button" class="btn claro" id="p-no">Cancelar</button></div>
   </form>`;
+  el.style.minHeight = ''; plegarHero();   // la cabecera vuelve a su sitio: aquí no está el azul del plan
   $('#p-no').onclick = () => { S.editando = false; pintaPlan(); };
   $('#f-plan').onsubmit = async e => {
     e.preventDefault();
@@ -2599,7 +2601,7 @@ if ('serviceWorker' in navigator && isSecureContext) {
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (!recargada && navigator.serviceWorker.controller) { recargada = true; location.reload(); } });
 }
 // Comprueba si hay una versión publicada más nueva que la abierta (al abrir y al volver a la app) y, si la hay, recarga.
-const VERSION_APP = '2026-12-16-5';
+const VERSION_APP = '2026-12-17-1';
 async function mirarVersion() {
   try {
     const v = (await fetch('version.json', { cache: 'no-store' }).then(r => r.json())).v;
