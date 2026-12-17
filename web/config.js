@@ -12,3 +12,5 @@ export const firebaseConfig = {
 // Cuenta con permisos de administrador. Tiene que coincidir con esAdmin() en firestore.rules.
 export const adminUid = "kJvLaC0dsSfgyCa27Hy0o5ID8zK2";
 
+// Avisos rápidos: dirección del servicio de Cloudflare (servidor/cloudflare/worker.js). Vacía: los avisos salen cada 15 minutos.
+export const avisosUrl = "";

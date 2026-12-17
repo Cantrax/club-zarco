@@ -851,7 +851,7 @@ function demoBackend() {
 }
 
 /* ---------- Backend real (Firebase) ---------- */
-async function firebaseBackend(cfg, adminUid) {
+async function firebaseBackend(cfg, adminUid, avisosUrl) {
   const V = 'https://www.gstatic.com/firebasejs/10.12.2/';
   const [{ initializeApp }, A, F] = await Promise.all([import(V + 'firebase-app.js'), import(V + 'firebase-auth.js'), import(V + 'firebase-firestore.js')]);
   const app = initializeApp(cfg), auth = A.getAuth(app);
@@ -863,6 +863,13 @@ async function firebaseBackend(cfg, adminUid) {
   const ms = t => t?.toMillis ? t.toMillis() : (t || 0);
   const datos = d => d.data({ serverTimestamps: 'estimate' });
   let yo = null, cbU, ocupado = false;
+  // Hay algo de lo que avisar: cuando el cambio llega al servidor se arranca el programa de avisos (si falla, sale en la revisión de cada 15 minutos).
+  // Solo se manda el pase de sesión, para demostrar que es una cuenta de la app. Nada de textos, pero el pase lleva dentro el correo:
+  // por eso no se usa con las cuentas de alumnos (su «correo» lleva el nombre de un menor).
+  const avisaYa = p => {
+    if (avisosUrl) p.then(async () => { const pase = await auth.currentUser?.getIdToken(); if (pase) await fetch(avisosUrl, { method: 'POST', body: pase, keepalive: true }); }).catch(() => {});
+    return p;
+  };
   // El administrador mantiene contactosMonitores al día al bloquear o cambiar el rol de alguien.
   const contactoAlDia = async id => {
     const u = (await F.getDoc(F.doc(db, 'usuarios', id))).data(), ref = F.doc(db, 'contactosMonitores', id);
@@ -906,7 +913,7 @@ async function firebaseBackend(cfg, adminUid) {
         if (rol === 'monitor') b.update(F.doc(db, 'codigoMonitor', codigo), { usadoPor: user.uid, usado: F.serverTimestamp() });
         // El teléfono del monitor se publica para las familias en contactosMonitores.
         if (rol === 'monitor') b.set(F.doc(db, 'contactosMonitores', user.uid), { nombre, telefono });
-        try { await b.commit(); }
+        try { await (rol === 'padre' ? avisaYa(b.commit()) : b.commit()); }
         catch (e) { await user.delete().catch(() => A.signOut(auth)); throw rol === 'monitor' ? { mensaje: 'Ese código de monitor no es válido o ya se ha usado. Pide uno nuevo.' } : e; }
         yo = { uid: user.uid, rol, nombre, ...doc, creado: undefined, telefono, chats: [], admin: user.uid === adminUid }; cbU(yo);
       } finally { ocupado = false; }
@@ -953,7 +960,7 @@ async function firebaseBackend(cfg, adminUid) {
       const b = F.writeBatch(db);
       b.set(F.doc(db, 'planes', 'viernes'), { ...p, editadoPor: yo.uid, editado: F.serverTimestamp() });
       b.set(F.doc(db, 'planesHistorial', p.fecha), { fecha: p.fecha, titulo: p.titulo, lugar: p.lugar || '', guardado: F.serverTimestamp() });
-      return alaCola(b.commit());
+      return alaCola(avisaYa(b.commit()));
     },
     // Preceptuación: cada monitor tiene su lista (preceptuacion/{uid}), los meses (…/meses/{clave}) y las notas (…/ninos/{clave}).
     // Las notas solo las puede leer ese monitor; la lista y los meses, también el administrador.
@@ -1106,7 +1113,7 @@ async function firebaseBackend(cfg, adminUid) {
       const cab = { ultimo: texto.slice(0, 90), actualizado: F.serverTimestamp() };
       if (nuevo) b.set(F.doc(db, ...ruta), { ...nuevo, ...cab, creado: F.serverTimestamp() });
       else b.set(F.doc(db, ...ruta), cab, { merge: true });
-      await alaCola(b.commit());
+      await alaCola(avisaYa(b.commit()));
     },
     oirPrivados(cb) {
       const col = F.collection(db, 'privados');
@@ -1142,7 +1149,8 @@ async function firebaseBackend(cfg, adminUid) {
     // Nombres de hijos que la familia pide añadir: los asigna el administrador.
     async pedirHijos(hijosPide) {
       const c = hijosPide.length ? { hijosPide, pide: F.serverTimestamp() } : { hijosPide: F.deleteField(), pide: F.deleteField() };
-      yo.hijosPide = hijosPide; await alaCola(F.updateDoc(F.doc(db, 'usuarios', yo.uid), c));
+      const p = F.updateDoc(F.doc(db, 'usuarios', yo.uid), c);
+      yo.hijosPide = hijosPide; await alaCola(hijosPide.length ? avisaYa(p) : p);
     },
     // La propia cuenta: para enterarse al momento de que la han aprobado o de que le han puesto un hijo.
     oirYo: cb => F.onSnapshot(F.doc(db, 'usuarios', yo.uid), s => {
@@ -2814,7 +2822,7 @@ if ('serviceWorker' in navigator && isSecureContext) {
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (!recargada && navigator.serviceWorker.controller) { recargada = true; location.reload(); } });
 }
 // Comprueba si hay una versión publicada más nueva que la abierta (al abrir y al volver a la app) y, si la hay, recarga.
-const VERSION_APP = '2026-12-17-4';
+const VERSION_APP = '2026-12-17-5';
 async function mirarVersion() {
   try {
     const v = (await fetch('version.json', { cache: 'no-store' }).then(r => r.json())).v;
@@ -2913,15 +2921,15 @@ function verAvisos() {
 
 async function arrancar() {
   const local = ['localhost', '127.0.0.1'].includes(location.hostname);
-  let cfg = null, adminUid = '';
-  try { const m = await import('./config.js'); cfg = m.firebaseConfig; adminUid = m.adminUid || ''; } catch {}
+  let cfg = null, adminUid = '', avisosUrl = '';
+  try { const m = await import('./config.js'); cfg = m.firebaseConfig; adminUid = m.adminUid || ''; avisosUrl = m.avisosUrl || ''; } catch {}
   const sinConfig = !cfg || !cfg.apiKey || cfg.apiKey.startsWith('PEGA');
   if ((local && new URLSearchParams(location.search).has('demo')) || sinConfig) {
     B = demoBackend();
     const d = document.createElement('div'); d.className = 'demo'; d.textContent = 'Versión de prueba: los datos no se guardan.';
     $('#app').prepend(d); filas();
   } else {
-    try { B = await firebaseBackend(cfg, adminUid); }
+    try { B = await firebaseBackend(cfg, adminUid, avisosUrl); }
     catch { main.innerHTML = '<p class="vacio">No se ha podido conectar. Comprueba tu conexión y recarga.</p>'; return; }
   }
   fondoAnimado();

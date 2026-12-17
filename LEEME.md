@@ -63,7 +63,22 @@ Qué avisa:
 
 Cómo funciona: cada móvil guarda su «dirección de avisos» en `push/{uid}`. El programa `servidor/avisos.mjs` lo ejecuta GitHub cada 15 minutos (`.github/workflows/avisos.yml`), mira qué ha pasado desde la vez anterior (lo apunta en `sistema/avisos`) y manda los avisos con Firebase Cloud Messaging. Todo gratis. GitHub a veces se retrasa unos minutos.
 
-Puesta en marcha (una vez):
+### Avisos rápidos (opcional)
+
+Con esto los avisos salen en cuanto pasa algo, sin esperar a la revisión de cada 15 minutos, que sigue como respaldo.
+Cuando se guarda un plan, se manda un mensaje, se crea una cuenta de familia o se pide añadir un hijo, la app llama a un servicio de Cloudflare (`servidor/cloudflare/worker.js`) y este arranca el programa de GitHub. Las solicitudes de código de monitor y las cuentas de alumnos siguen saliendo en la revisión de cada 15 minutos.
+
+**Está apagado mientras `avisosUrl` esté vacío en `web/config.js`.** Para encenderlo:
+1. **Clave de GitHub:** Settings (de tu cuenta) → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token. «Only select repositories»: solo `club-zarco`. Permisos: **Actions: Read and write**, nada más.
+2. **Cloudflare** (gratis, sin tarjeta): Workers & Pages → crear un Worker «Hello World» → Edit code → borrar lo que haya, pegar `worker.js` → Deploy.
+3. En ese Worker: Settings → Variables and Secrets → Add → tipo **Secret**, nombre `GITHUB_TOKEN`, valor: la clave. Deploy.
+4. Abrir la dirección `https://….workers.dev`: tiene que poner «Clave de GitHub: puesta».
+5. Poner esa dirección en `avisosUrl`, subir la versión y publicar.
+
+La clave no va nunca en el repositorio. Si caduca, los avisos vuelven solos a salir cada 15 minutos: hay que crear otra y cambiarla en el paso 3. Tope: 150 arranques al día (`MAX_DIA`). De 23:00 a 7:00 no se arranca. Si se cambia `worker.js`, hay que volver a pegarlo en Cloudflare.
+
+### Puesta en marcha (una vez)
+
 1. Sube esta carpeta a un repositorio de GitHub.
 2. Firebase → ⚙ Configuración del proyecto → **Cuentas de servicio** → **Generar nueva clave privada**. Se descarga un archivo .json: es una clave secreta, no la subas al repositorio ni la compartas.
 3. GitHub → el repositorio → Settings → Secrets and variables → Actions → **New repository secret**: nombre `FIREBASE_SA`, valor: todo el contenido del .json.

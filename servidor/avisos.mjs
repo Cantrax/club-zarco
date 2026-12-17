@@ -1,10 +1,12 @@
-// Avisos al móvil del Club Zarco. GitHub lo ejecuta cada 15 minutos (.github/workflows/avisos.yml), gratis.
+// Avisos al móvil del Club Zarco. GitHub lo ejecuta cada 15 minutos (.github/workflows/avisos.yml), gratis,
+// y al momento cuando la app avisa de que hay algo nuevo (cloudflare/worker.js).
 // Mira qué ha pasado desde la última vez y avisa a los dispositivos de cada persona (Firebase Cloud Messaging):
 //   · plan nuevo o cambiado → a todos (menos a quien lo ha editado)
 //   · mensajes privados → a quien los recibe (monitor, padre o alumno)
 //   · mensajes en los grupos de familias → a los padres del grupo y al monitor que lo creó
 //   · solicitudes de código de monitor, cuentas nuevas e hijos por aprobar → al administrador y a los coordinadores
 //   · la tarde antes del plan (de 18:00 a 22:00) → a los padres que aún no han dicho si su hijo va
+// Solo lee las cuentas que hacen falta: el plan gratuito de Firebase deja 50.000 lecturas al día, y se comparten con la app.
 // Apunta por dónde va en sistema/avisos. Con --prueba no manda ni apunta nada: solo dice qué mandaría.
 import { readFileSync } from 'node:fs';
 import { initializeApp, cert } from 'firebase-admin/app';
@@ -27,10 +29,19 @@ const nuevoEstado = { ultima: ahora };
 const avisos = [];   // { uid, titulo, cuerpo, tag }
 
 const corto = (t, n = 140) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
-const usuarios = Object.fromEntries((await db.collection('usuarios').get()).docs.map(d => [d.id, d.data()]));
+const usuarios = {};
+let estanTodos = false;
+const cargarTodos = async () => { if (estanTodos) return; estanTodos = true; for (const d of (await db.collection('usuarios').get()).docs) usuarios[d.id] = d.data(); };
+const porId = async (col, ids) => ids.length ? (await db.getAll(...ids.map(id => db.doc(`${col}/${id}`)))).filter(d => d.exists) : [];
+const cargar = async uids => { if (!estanTodos) for (const d of await porId('usuarios', [...new Set(uids)].filter(id => id && !usuarios[id]))) usuarios[d.id] = d.data(); };
 const activo = uid => usuarios[uid] && !usuarios[uid].bloqueado && !usuarios[uid].pendiente;
 // Quien lleva las cuentas: el administrador y los monitores a los que ha hecho coordinadores.
-const gestores = [ADMIN_UID, ...Object.keys(usuarios).filter(uid => uid !== ADMIN_UID && activo(uid) && usuarios[uid].rol === 'monitor' && usuarios[uid].coordinador === true)];
+let llevan = null;
+const gestores = async () => {
+  if (llevan) return llevan;
+  for (const d of (await db.collection('usuarios').where('coordinador', '==', true).get()).docs) usuarios[d.id] = d.data();
+  return llevan = [ADMIN_UID, ...Object.keys(usuarios).filter(uid => uid !== ADMIN_UID && activo(uid) && usuarios[uid].rol === 'monitor' && usuarios[uid].coordinador === true)];
+};
 const enRango = (col, campo) => col.where(campo, '>', desde).where(campo, '<=', ahora);
 const mensajesNuevos = async ref => (await enRango(ref.collection('mensajes'), 'creado').orderBy('creado').get()).docs.map(d => d.data());
 
@@ -50,6 +61,7 @@ if (plan) {
     const cambios = [a.fecha && `Ahora es el ${diaTxt(plan.fecha)} (antes ${diaTxt(a.fecha)})`, a.quedada && `Quedamos a las ${plan.quedada} (antes ${a.quedada})`,
       a.recogida && `Recogida a las ${plan.recogida} (antes ${a.recogida})`, a.lugar && `Lugar: ${plan.lugar} (antes ${a.lugar})`].filter(Boolean).join('. ');
     const cuerpo = corto(cambios && !nuevo ? cambios : `${plan.titulo || 'Plan'} · ${diaTxt(plan.fecha)}${plan.quedada ? `, a las ${plan.quedada}` : ''}${plan.lugar ? ` en ${plan.lugar}` : ''}`);
+    await cargarTodos();
     for (const uid of Object.keys(usuarios)) if (activo(uid) && uid !== plan.editadoPor)
       avisos.push({ uid, titulo: nuevo ? '📅 Nuevo plan del viernes' : '✏️ Cambios en el plan', cuerpo, tag: 'plan' });
   }
@@ -57,12 +69,14 @@ if (plan) {
 }
 
 // 2. Mensajes privados
-for (const d of (await enRango(db.collection('privados'), 'actualizado').get()).docs) {
+// (las conversaciones se buscan sin tope de hora: si llega otro mensaje mientras se lee, el anterior no se pierde)
+for (const d of (await db.collection('privados').where('actualizado', '>', desde).get()).docs) {
   const c = d.data(), porDestino = {};
   for (const m of await mensajesNuevos(d.ref)) {
     const para = m.autor === c.monitor ? c.persona : c.monitor;
     if (para && para !== m.autor) (porDestino[para] ||= []).push(m);
   }
+  await cargar(Object.keys(porDestino));
   for (const [uid, ms] of Object.entries(porDestino)) if (activo(uid)) {
     const ult = ms.at(-1);
     avisos.push({ uid, titulo: `✉️ ${ult.nombre || 'Mensaje privado'}`, cuerpo: corto(ms.length > 1 ? `${ms.length} mensajes nuevos. ${ult.texto}` : ult.texto), tag: `priv-${d.id}` });
@@ -70,13 +84,14 @@ for (const d of (await enRango(db.collection('privados'), 'actualizado').get()).
 }
 
 // 3. Mensajes en los grupos de familias
-for (const d of (await enRango(db.collection('chats'), 'actualizado').get()).docs) {
+for (const d of (await db.collection('chats').where('actualizado', '>', desde).get()).docs) {
   const c = d.data(), ms = await mensajesNuevos(d.ref);
   if (!ms.length) continue;
   const gente = new Set((await d.ref.collection('miembros').get()).docs.map(x => x.id));
   if (c.creador) gente.add(c.creador);
   // Mencionados con @: familias del grupo o monitores (a estos les llega aunque no crearan el grupo, pero solo por lo que les mencionan).
   const menc = {};
+  await cargar([...gente, ...ms.flatMap(m => Object.keys(m.menc || {}))]);
   for (const m of ms) for (const uid of Object.keys(m.menc || {}))
     if (uid !== m.autor && (gente.has(uid) || uid === ADMIN_UID || usuarios[uid]?.rol === 'monitor')) (menc[uid] ||= []).push(m);
   for (const uid of new Set([...gente, ...Object.keys(menc)])) {
@@ -95,18 +110,19 @@ for (const d of (await enRango(db.collection('chats'), 'actualizado').get()).doc
 
 // 4. Solicitudes de código de monitor (al administrador y a los coordinadores)
 for (const d of (await enRango(db.collection('solicitudesMonitor'), 'creado').get()).docs)
-  for (const g of gestores) avisos.push({ uid: g, titulo: '🙋 Nueva solicitud de código de monitor', cuerpo: corto(`${d.get('nombre') || 'Alguien'} pide un código. Créalo en Solicitudes.`), tag: `sol-${d.id}` });
+  for (const g of await gestores()) avisos.push({ uid: g, titulo: '🙋 Nueva solicitud de código de monitor', cuerpo: corto(`${d.get('nombre') || 'Alguien'} pide un código. Créalo en Solicitudes.`), tag: `sol-${d.id}` });
 
 // Cuentas nuevas y familias que piden añadir un hijo (al administrador y a los coordinadores)
-for (const [uid, u] of Object.entries(usuarios)) {
-  const t = u.pide?.toMillis?.();
-  if (!t || u.rechazado || t <= desde.toMillis() || t > ahora.toMillis()) continue;
-  for (const g of gestores) avisos.push({ uid: g, titulo: u.pendiente ? '🙋 Cuenta nueva por aprobar' : '🙋 Hijo por aprobar',
+for (const d of (await enRango(db.collection('usuarios'), 'pide').get()).docs) {
+  const uid = d.id, u = d.data();
+  if (u.rechazado) continue;
+  for (const g of await gestores()) avisos.push({ uid: g, titulo: u.pendiente ? '🙋 Cuenta nueva por aprobar' : '🙋 Hijo por aprobar',
     cuerpo: corto(u.pendiente ? `${u.nombre} ha creado una cuenta. Míralo en Solicitudes.` : `${u.nombre} quiere añadir a ${(u.hijosPide || []).join(', ')}. Míralo en Solicitudes.`), tag: `cuenta-${uid}` });
 }
 
 // 5. La tarde antes del plan: a los padres que no han dicho si su hijo va (una vez, de 18:00 a 22:00)
 if (plan && plan.fecha === mañana && hora >= 18 && hora < 22 && estado.recordatorio !== hoy) {
+  await cargarTodos();
   const respondidos = new Set((await db.collection(`asistencia/${plan.fecha}/respuestas`).get()).docs.map(d => d.id));
   for (const [uid, u] of Object.entries(usuarios)) {
     if (u.rol !== 'padre' || !activo(uid)) continue;
@@ -126,7 +142,9 @@ if (diaSemana === 'Sat' && hora >= 10 && hora < 14 && estado.alejan !== hoy) {
   const resp = {};
   await Promise.all(planes.map(async f => { resp[f] = Object.fromEntries((await db.collection(`asistencia/${f}/respuestas`).get()).docs.map(d => [d.id, d.data()])); }));
   const racha = k => { let n = 0; for (let i = planes.length - 1; i >= 0 && resp[planes[i]]?.[k]?.va !== true; i--) n++; return n; };
-  for (const d of (await db.collection('preceptuacion').get()).docs) {
+  const cuadernos = (await db.collection('preceptuacion').get()).docs;
+  await cargar(cuadernos.map(d => d.id));
+  for (const d of cuadernos) {
     if (!activo(d.id)) continue;
     const lejos = (d.data().lista || []).map(a => ({ n: (a.nombre || '').split(' ')[0], r: racha(a.clave) })).filter(x => x.r >= 3);
     if (!lejos.length) continue;
@@ -139,10 +157,11 @@ if (diaSemana === 'Sat' && hora >= 10 && hora < 14 && estado.alejan !== hoy) {
 
 // Mandar: solo a quien tiene algún dispositivo con los avisos activados
 const dispositivos = {};
-for (const d of (await db.collection('push').get()).docs) {
+for (const d of await porId('push', [...new Set(avisos.map(a => a.uid))])) {
   const tokens = Object.keys(d.get('tokens') || {});
   if (tokens.length) dispositivos[d.id] = tokens;
 }
+if (PRUEBA) await cargar(Object.keys(dispositivos));   // para enseñar los nombres
 let enviados = 0, fallidos = 0;
 const porUsuario = {};
 for (const a of avisos) if (dispositivos[a.uid]) (porUsuario[a.uid] ||= []).push(a);
@@ -170,5 +189,5 @@ if (!PRUEBA) await estadoRef.set(nuevoEstado, { merge: true });
 const tipos = {}; for (const a of avisos) { const t = a.tag.split('-')[0]; tipos[t] = (tipos[t] || 0) + 1; }
 const sinMovil = avisos.filter(a => !dispositivos[a.uid]).length;
 console.log(`Plan: ${plan ? `fecha ${plan.fecha}, editado ${plan.editado ? plan.editado.toDate().toISOString() : 'nunca'}` : 'no hay'}.`);
-console.log(`Avisos por tipo: ${JSON.stringify(tipos)}. Personas con avisos activados: ${Object.keys(dispositivos).length}. Avisos para gente sin avisos activados: ${sinMovil}.`);
+console.log(`Avisos por tipo: ${JSON.stringify(tipos)}. De los avisados, con avisos activados: ${Object.keys(dispositivos).length}. Avisos para gente sin avisos activados: ${sinMovil}.`);
 console.log(`Avisos: ${avisos.length} pendientes, ${enviados} entregados, ${fallidos} fallidos (desde ${desde.toDate().toISOString()} hasta ${ahora.toDate().toISOString()}).`);
