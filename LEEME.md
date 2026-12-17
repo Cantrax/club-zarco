@@ -7,6 +7,7 @@ App del club: el plan de cada viernes y los chats con familias y alumnos.
 - **Login por perfil**: monitor, padre o madre (correo y contraseña), o alumno (**nombre, apellidos y contraseña**, sin correo). Una cuenta solo entra con el perfil con el que se creó.
   - Por dentro, a cada alumno se le da un correo interno que no existe hecho con su nombre (Lucía Martín Pérez → `lucia.martin.perez@alumnos.clubzarco.app`). Es lo que verás en Authentication.
   - Dos alumnos no pueden tener el mismo nombre y apellidos: al segundo la app le pide añadir su segundo apellido.
+  - Familias y monitores que olvidan la contraseña: «He olvidado mi contraseña», debajo de Entrar. Firebase les manda un correo con un enlace para poner otra (a veces llega a spam). El texto del correo se cambia en la consola de Firebase → Authentication → Plantillas.
   - Si un alumno olvida la contraseña no hay correo para recuperarla: borra su cuenta en Authentication (y su perfil en Admin) para que la cree de nuevo.
 - **Alumno**: el plan del viernes y **Mensajes**, los privados que le escriben los monitores (puede contestar, pero no empezar una conversación).
 - **Padre o madre**: el plan, sus **Grupos** (chats de familias en los que entra con un código de 6 caracteres, de un solo uso) y **Mensajes** privados de los monitores.

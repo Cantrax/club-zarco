@@ -745,6 +745,7 @@ function demoBackend() {
     async estadoSolicitud(id, estado) { db.solicitudes[id].estado = estado; emit(); },
     oirMiembros: (id, cb) => oir(() => cb(Object.entries(db.miembros[id] || {}).map(([uid, m]) => ({ id: uid, ...m })))),
     async salir() { yo = null; cbU(null); },
+    async recuperar() {},
     oirPlan: cb => oir(() => cb(db.plan)),
     async guardarPlan(p) { db.plan = p; db.historial[p.fecha] = { fecha: p.fecha, titulo: p.titulo, lugar: p.lugar }; emit(); },
     oirPrecep: (uid, cb) => oir(() => { const p = db.precep[uid] || { lista: [], ninos: {} }; const ninos = JSON.parse(JSON.stringify(p.ninos)); if (uid !== yo.uid) Object.values(ninos).forEach(n => delete n.notas); cb({ lista: [...p.lista], ninos }); }),
@@ -878,6 +879,12 @@ async function firebaseBackend(cfg, adminUid) {
       } finally { ocupado = false; }
     },
     salir: () => A.signOut(auth),
+    // Firebase manda un correo con un enlace para poner otra contraseña. No se dice si el correo tiene cuenta o no.
+    async recuperar(email) {
+      auth.languageCode = 'es';
+      try { await A.sendPasswordResetEmail(auth, email, { url: location.origin + '/' }); }
+      catch (e) { if (e?.code !== 'auth/user-not-found') throw e; }
+    },
     oirPlan: cb => F.onSnapshot(F.doc(db, 'planes', 'viernes'), s => cb(s.exists() ? s.data() : null), () => cb(null)),
     guardarPlan(p) {
       // Se guarda también una copia por fecha (planesHistorial) para las estadísticas.
@@ -1331,6 +1338,7 @@ nav.onclick = e => { const b = e.target.closest('[data-tab]'); if (!b) return; i
 function vLogin() {
   const r = S.rolSel, alta = S.modo === 'alta';
   if (r === 'monitor' && S.modo === 'solicitar') return vSolicitar();
+  if (r && S.modo === 'olvido') return vOlvido();
   main.innerHTML = `<section class="login">
     <h1>Bienvenido al club</h1><p>Elige cómo entras para ver el plan de este viernes.</p>
     <div class="roles">${Object.entries(ROLES).map(([k, o]) => `<button class="rol ${k === r ? 'on' : ''}" data-rol="${k}" aria-pressed="${k === r}"><span class="ic">${I[k]}</span><b>${o.n}</b><span>${o.d}</span></button>`).join('')}</div>
@@ -1349,12 +1357,14 @@ function vLogin() {
       ${alta && r === 'monitor' ? `<label for="l-cod">Código de monitor</label><input id="l-cod" autocomplete="off" required><p class="ayuda">Cada código sirve para una sola cuenta. <button type="button" class="enlace" id="l-pedir">¿No tienes código? Pídelo aquí</button></p>` : ''}
       <p class="error" id="l-err" role="alert"></p>
       <button class="btn ancho" id="l-ok">${alta ? 'Crear cuenta' : 'Entrar'} como ${ROLES[r].n.toLowerCase()}</button>
+      ${alta ? '' : '<p style="margin:8px 0 0;text-align:center"><button type="button" class="enlace" id="l-olv" style="min-height:44px">He olvidado mi contraseña</button></p>'}
       ${r === 'alumno' ? `<p class="ayuda">${alta ? 'Escribe tu nombre y apellidos tal cual: los necesitarás, con la contraseña, cada vez que entres.' : 'Escribe tu nombre y apellidos igual que cuando creaste la cuenta.'}</p>` : ''}
       ${B.demo ? '<p class="ayuda">Modo de prueba: vale cualquier dato.</p>' : ''}
     </form>` : ''}
   </section>`;
   main.querySelectorAll('[data-rol]').forEach(b => b.onclick = () => { S.rolSel = b.dataset.rol; vLogin(); ($('#l-email') || $('#l-nom'))?.focus(); });
   main.querySelectorAll('[data-modo]').forEach(b => b.onclick = () => { S.modo = b.dataset.modo; vLogin(); });
+  const ol = $('#l-olv'); if (ol) ol.onclick = () => { S.correoOlv = $('#l-email')?.value.trim() || ''; S.modo = 'olvido'; S.enviada = false; vLogin(); };
   const pd = $('#l-pedir'); if (pd) pd.onclick = () => { S.modo = 'solicitar'; S.enviada = false; vLogin(); };
   const mas = $('#l-mas'); if (mas) mas.onclick = () => {
     const c = $('#l-hijos'); if (c.children.length >= 8) return;
@@ -1386,6 +1396,34 @@ function vLogin() {
         : alu && ['auth/invalid-credential', 'auth/user-not-found', 'auth/wrong-password'].includes(x?.code) ? 'El nombre, los apellidos o la contraseña no son correctos.' : msgErr(x);
       ok.disabled = false;
     }
+  };
+}
+
+function vOlvido() {
+  const alu = S.rolSel === 'alumno';
+  main.innerHTML = `<section class="login">
+    <h1>He olvidado mi contraseña</h1>
+    ${alu ? `<div class="form"><p style="margin:0">Los alumnos no tenéis correo en la app, así que no se puede recuperar desde aquí. Díselo a un monitor: borrarán tu cuenta y podrás crearla otra vez con tu mismo nombre.</p><button class="btn ancho" id="o-vol">Volver</button></div>`
+    : S.enviada ? `<div class="form"><h2 style="font-size:24px;margin-bottom:8px">Mira tu correo</h2><p style="margin:0 0 10px">Si <b>${esc(S.correoOlv)}</b> tiene una cuenta, te llegará un mensaje con un enlace para poner una contraseña nueva.</p><p class="ayuda" style="margin:0">Puede tardar unos minutos. Si no lo ves, busca en <b>correo no deseado</b> o spam.</p>
+      <button class="btn ancho" id="o-vol">Volver a entrar</button><button type="button" class="btn claro ancho" id="o-otra" style="margin-top:8px">No me llega: probar otra vez</button></div>` : `
+    <p>Escribe el correo de tu cuenta y te mandaremos un enlace para poner una contraseña nueva.</p>
+    <form class="form" id="f-olv" novalidate>
+      <label for="o-correo" style="margin-top:0">Correo electrónico</label><input id="o-correo" type="email" autocomplete="email" maxlength="120" value="${esc(S.correoOlv || '')}">
+      <p class="error" id="o-err" role="alert"></p>
+      <button class="btn ancho" id="o-ok">Enviar enlace</button>
+      <button type="button" class="btn claro ancho" id="o-vol" style="margin-top:8px">Volver</button>
+    </form>`}
+  </section>`;
+  $('#o-vol').onclick = () => { S.modo = 'entrar'; vLogin(); const e = $('#l-email'); if (e) e.value = S.correoOlv || ''; };
+  const ot = $('#o-otra'); if (ot) ot.onclick = () => { S.enviada = false; vOlvido(); };
+  const f = $('#f-olv'); if (!f) return;
+  f.onsubmit = async e => {
+    e.preventDefault();
+    const c = $('#o-correo').value.trim(), err = $('#o-err'), ok = $('#o-ok');
+    if (!correoOk(c)) return err.textContent = 'Escribe un correo válido.';
+    ok.disabled = true; err.textContent = '';
+    try { await B.recuperar(c); S.correoOlv = c; S.enviada = true; vOlvido(); }
+    catch (x) { err.textContent = msgErr(x); ok.disabled = false; }
   };
 }
 
@@ -2601,7 +2639,7 @@ if ('serviceWorker' in navigator && isSecureContext) {
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (!recargada && navigator.serviceWorker.controller) { recargada = true; location.reload(); } });
 }
 // Comprueba si hay una versión publicada más nueva que la abierta (al abrir y al volver a la app) y, si la hay, recarga.
-const VERSION_APP = '2026-12-17-1';
+const VERSION_APP = '2026-12-17-2';
 async function mirarVersion() {
   try {
     const v = (await fetch('version.json', { cache: 'no-store' }).then(r => r.json())).v;
