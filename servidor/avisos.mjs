@@ -3,7 +3,7 @@
 //   · plan nuevo o cambiado → a todos (menos a quien lo ha editado)
 //   · mensajes privados → a quien los recibe (monitor, padre o alumno)
 //   · mensajes en los grupos de familias → a los padres del grupo y al monitor que lo creó
-//   · solicitudes de código de monitor, cuentas nuevas e hijos por aprobar → al administrador
+//   · solicitudes de código de monitor, cuentas nuevas e hijos por aprobar → al administrador y a los coordinadores
 //   · la tarde antes del plan (de 18:00 a 22:00) → a los padres que aún no han dicho si su hijo va
 // Apunta por dónde va en sistema/avisos. Con --prueba no manda ni apunta nada: solo dice qué mandaría.
 import { readFileSync } from 'node:fs';
@@ -29,6 +29,8 @@ const avisos = [];   // { uid, titulo, cuerpo, tag }
 const corto = (t, n = 140) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
 const usuarios = Object.fromEntries((await db.collection('usuarios').get()).docs.map(d => [d.id, d.data()]));
 const activo = uid => usuarios[uid] && !usuarios[uid].bloqueado && !usuarios[uid].pendiente;
+// Quien lleva las cuentas: el administrador y los monitores a los que ha hecho coordinadores.
+const gestores = [ADMIN_UID, ...Object.keys(usuarios).filter(uid => uid !== ADMIN_UID && activo(uid) && usuarios[uid].rol === 'monitor' && usuarios[uid].coordinador === true)];
 const enRango = (col, campo) => col.where(campo, '>', desde).where(campo, '<=', ahora);
 const mensajesNuevos = async ref => (await enRango(ref.collection('mensajes'), 'creado').orderBy('creado').get()).docs.map(d => d.data());
 
@@ -91,15 +93,15 @@ for (const d of (await enRango(db.collection('chats'), 'actualizado').get()).doc
   }
 }
 
-// 4. Solicitudes de código de monitor (al administrador)
+// 4. Solicitudes de código de monitor (al administrador y a los coordinadores)
 for (const d of (await enRango(db.collection('solicitudesMonitor'), 'creado').get()).docs)
-  avisos.push({ uid: ADMIN_UID, titulo: '🙋 Nueva solicitud de código de monitor', cuerpo: corto(`${d.get('nombre') || 'Alguien'} pide un código. Créalo en Solicitudes.`), tag: `sol-${d.id}` });
+  for (const g of gestores) avisos.push({ uid: g, titulo: '🙋 Nueva solicitud de código de monitor', cuerpo: corto(`${d.get('nombre') || 'Alguien'} pide un código. Créalo en Solicitudes.`), tag: `sol-${d.id}` });
 
-// Cuentas nuevas y familias que piden añadir un hijo (al administrador)
+// Cuentas nuevas y familias que piden añadir un hijo (al administrador y a los coordinadores)
 for (const [uid, u] of Object.entries(usuarios)) {
   const t = u.pide?.toMillis?.();
   if (!t || u.rechazado || t <= desde.toMillis() || t > ahora.toMillis()) continue;
-  avisos.push({ uid: ADMIN_UID, titulo: u.pendiente ? '🙋 Cuenta nueva por aprobar' : '🙋 Hijo por aprobar',
+  for (const g of gestores) avisos.push({ uid: g, titulo: u.pendiente ? '🙋 Cuenta nueva por aprobar' : '🙋 Hijo por aprobar',
     cuerpo: corto(u.pendiente ? `${u.nombre} ha creado una cuenta. Míralo en Solicitudes.` : `${u.nombre} quiere añadir a ${(u.hijosPide || []).join(', ')}. Míralo en Solicitudes.`), tag: `cuenta-${uid}` });
 }
 

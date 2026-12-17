@@ -553,7 +553,11 @@ const TABS = {
 };
 // Pestañas que llevan el número de mensajes sin leer
 const NLT = { chats: 'chats', familias: 'chats', mensajes: 'privados', privados: 'privados' };
-const tabsDe = u => u.admin ? [...TABS.monitor, ['solicitudes', 'Solicitudes', I.buzon], ['admin', 'Admin', I.admin]] : TABS[u.rol];
+// Coordinador: un monitor al que el administrador (la cuenta principal, una sola) ha dado sus mismos permisos,
+// menos leer los privados de otros y tocar la cuenta del administrador o de otro coordinador. Lo impiden también las reglas.
+const gestiona = u => !!u && (u.admin || (u.rol === 'monitor' && u.coordinador === true));
+const cargo = u => u.admin ? 'Administrador' : gestiona(u) ? 'Coordinador' : ROLES[u.rol].n;
+const tabsDe = u => gestiona(u) ? [...TABS.monitor, ['solicitudes', 'Solicitudes', I.buzon], ['admin', 'Admin', I.admin]] : TABS[u.rol];
 const ERR = {
   'auth/invalid-credential': 'El correo o la contraseña no son correctos.', 'auth/wrong-password': 'La contraseña no es correcta.',
   'auth/user-not-found': 'No hay ninguna cuenta con ese correo.', 'auth/email-already-in-use': 'Ya hay una cuenta con ese correo. Entra en vez de crearla.',
@@ -638,9 +642,9 @@ const nuevoCodigo = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), 
 
 // Pasa al usuario que tiene la app abierta lo que el administrador puede cambiarle. Dice si ha cambiado algo.
 const ponAlDia = (yo, u) => {
-  const ver = x => JSON.stringify([!!x.pendiente, !!x.rechazado, (x.hijos || []).map(h => [hijoClave(h), hijoNombre(h)]), x.hijosPide || []]);
+  const ver = x => JSON.stringify([!!x.pendiente, !!x.rechazado, (x.hijos || []).map(h => [hijoClave(h), hijoNombre(h)]), x.hijosPide || [], !!x.coordinador]);
   if (ver(yo) === ver(u)) return false;
-  for (const k of ['pendiente', 'rechazado', 'hijos', 'hijosClaves', 'hijosPide']) yo[k] = u[k];
+  for (const k of ['pendiente', 'rechazado', 'hijos', 'hijosClaves', 'hijosPide', 'coordinador']) yo[k] = u[k];
   return true;
 };
 
@@ -710,7 +714,7 @@ function demoBackend() {
   let yo = null, cbU;
   const nombres = { monitor: 'Marta', padre: 'Javier López', alumno: 'Lucía Martín' };
   return {
-    demo: true,
+    demo: true, adminUid: 'monitor-demo',
     init(cb) { cbU = cb; cb(null); },
     async entrar(email, pass, rol) {
       // Las cuentas creadas en esta misma prueba entran con su correo (o su nombre, si son alumnos).
@@ -839,6 +843,7 @@ async function firebaseBackend(cfg, adminUid) {
   };
   const cargarYo = async u => { const s = await F.getDoc(F.doc(db, 'usuarios', u.uid)); return s.exists() ? { uid: u.uid, ...s.data(), admin: u.uid === adminUid } : null; };
   return {
+    adminUid,
     init(cb) {
       cbU = cb;
       A.onAuthStateChanged(auth, async u => {
@@ -1203,18 +1208,24 @@ function pintar() {
   main.scrollTop = 0;
   escucharSinLeer();
   if (!S.yo) { $('#yo').innerHTML = ''; nav.hidden = true; $('#toast')?.remove(); document.title = 'Club Zarco'; return vLogin(); }
-  $('#yo').innerHTML = `<div class="yo"><div><b>${esc(S.yo.nombre)}</b><span>${S.yo.admin ? 'Administrador' : ROLES[S.yo.rol].n}</span></div><button class="salir campana" id="campana" aria-label="Avisos">${I.campana}</button><button class="salir" id="salir">Salir</button></div>`;
+  $('#yo').innerHTML = `<div class="yo"><div><b>${esc(S.yo.nombre)}</b><span>${cargo(S.yo)}</span></div><button class="salir campana" id="campana" aria-label="Avisos">${I.campana}</button><button class="salir" id="salir">Salir</button></div>`;
   $('#campana').onclick = verAvisos; renovarAvisos(); B.ponerContacto();
   const quien = $('#yo .yo > div'); if (quien && S.yo.rol !== 'alumno') { quien.classList.add('tocable'); quien.setAttribute('role', 'button'); quien.tabIndex = 0; quien.title = 'Tu teléfono de contacto'; quien.onclick = verTelefono; quien.onkeydown = e => { if (e.key === 'Enter') verTelefono(); }; }
   $('#salir').onclick = () => B.salir();
-  if (S.yo.bloqueado && !S.yo.admin) { nav.hidden = true; main.innerHTML = `<div class="vacio">${I.admin}<h2>Cuenta bloqueada</h2><p>El administrador del club ha bloqueado esta cuenta. Si crees que es un error, habla con los monitores.</p></div>`; return; }
+  if (S.yo.bloqueado && !S.yo.admin) { nav.hidden = true; main.innerHTML = `<div class="vacio">${I.admin}<h2>Cuenta bloqueada</h2><p>El club ha bloqueado esta cuenta. Si crees que es un error, habla con los monitores.</p></div>`; return; }
   if (S.yo.pendiente && !S.yo.admin) return vPendiente();
   const tabs = tabsDe(S.yo);
   if (!tabs.some(t => t[0] === S.tab)) S.tab = 'plan';
   nav.hidden = tabs.length < 2; nav.classList.toggle('muchas', tabs.length > 5);
   nav.innerHTML = tabs.map(([k, n, ic]) => `<button data-tab="${k}" class="${k === S.tab ? 'on' : ''}">${ic}${n}${k === 'solicitudes' ? '<span class="badge" id="badge" hidden></span>' : NLT[k] ? `<span class="badge" data-nlt="${NLT[k]}" aria-label="mensajes sin leer" hidden></span>` : ''}</button>`).join('');
   pintaSinLeer();
-  if (S.yo.admin) { escuchar(B.oirSolicitudes(xs => avisoAdmin('sol', xs.filter(x => x.estado === 'pendiente')))); escuchar(B.oirPorAprobar(us => avisoAdmin('cta', us))); }
+  // Si el administrador le hace coordinador (o se lo quita) con la app abierta, cambian las pestañas. En un chat o editando el plan se espera a salir.
+  if (S.yo.rol === 'monitor' && !S.yo.admin) escuchar(B.oirYo(u => {
+    if (!u) return;
+    if (!gestiona(u)) { $('#toast')?.remove(); PA.sol = []; PA.cta = []; document.title = 'Club Zarco'; if (S.precep) S.precep.de = u.uid; }
+    if (!S.chat && !S.editando) setTimeout(() => S.yo && pintar());
+  }));
+  if (gestiona(S.yo)) { escuchar(B.oirSolicitudes(xs => avisoAdmin('sol', xs.filter(x => x.estado === 'pendiente')))); escuchar(B.oirPorAprobar(us => avisoAdmin('cta', us))); }
   if (S.chat) return vChat();
   ({ plan: vPlan, mensajes: vMensajes, privados: vPrivados, precep: vPrecep, chats: vChatsPadre, familias: vFamilias, solicitudes: vSolicitudes, admin: vAdmin })[S.tab]();
 }
@@ -1270,8 +1281,8 @@ function marcarLeido(id, t) {
 function vPendiente() {
   nav.hidden = true;
   const no = S.yo.rechazado, hs = S.yo.hijosPide || [];
-  main.innerHTML = no ? `<div class="vacio">${I.admin}<h2>Cuenta no aprobada</h2><p>El administrador del club no ha aprobado esta cuenta. Si crees que es un error, habla con los monitores.</p></div>`
-    : `<div class="vacio">${ilus('buzon')}<h2>Tu cuenta está pendiente</h2><p>El administrador del club tiene que aprobarla antes de que puedas ver nada. Cuando lo haga, la app se abrirá sola.</p>${hs.length ? `<p>Hijos que has puesto: <b>${esc(hs.join(', '))}</b></p>` : ''}<p>Puedes cerrar la app y volver más tarde.</p></div>`;
+  main.innerHTML = no ? `<div class="vacio">${I.admin}<h2>Cuenta no aprobada</h2><p>El club no ha aprobado esta cuenta. Si crees que es un error, habla con los monitores.</p></div>`
+    : `<div class="vacio">${ilus('buzon')}<h2>Tu cuenta está pendiente</h2><p>El club tiene que aprobarla antes de que puedas ver nada. Cuando lo haga, la app se abrirá sola.</p>${hs.length ? `<p>Hijos que has puesto: <b>${esc(hs.join(', '))}</b></p>` : ''}<p>Puedes cerrar la app y volver más tarde.</p></div>`;
   escuchar(B.oirYo(u => { if (!u) return B.salir(); if (!u.pendiente) S.tab = 'plan'; pintar(); }));
 }
 
@@ -1352,7 +1363,7 @@ function vLogin() {
       ${alta && r === 'padre' ? `<label for="l-tel">Teléfono</label><input id="l-tel" type="tel" autocomplete="tel" inputmode="tel" maxlength="20" placeholder="600 000 000" required><p class="ayuda">Para que los monitores puedan llamarte si hace falta. Solo lo ven ellos.</p>
       <label for="l-hijo">Nombre y apellidos de tus hijos en el club</label><div id="l-hijos"><input id="l-hijo" class="l-hijo" autocomplete="off" maxlength="80" placeholder="Ej. Lucía Martín Pérez"></div>
       <button type="button" class="enlace" id="l-mas" style="min-height:44px">+ Añadir otro hijo</button>` : ''}
-      ${alta && r !== 'monitor' ? '<p class="ayuda">El administrador del club tiene que aprobar tu cuenta antes de que puedas usarla.</p>' : ''}
+      ${alta && r !== 'monitor' ? '<p class="ayuda">El club tiene que aprobar tu cuenta antes de que puedas usarla.</p>' : ''}
       <label for="l-pass">Contraseña</label><input id="l-pass" type="password" autocomplete="${alta ? 'new-password' : 'current-password'}" required minlength="6">
       ${alta && r === 'monitor' ? `<label for="l-cod">Código de monitor</label><input id="l-cod" autocomplete="off" required><p class="ayuda">Cada código sirve para una sola cuenta. <button type="button" class="enlace" id="l-pedir">¿No tienes código? Pídelo aquí</button></p>` : ''}
       <p class="error" id="l-err" role="alert"></p>
@@ -1430,9 +1441,9 @@ function vOlvido() {
 function vSolicitar() {
   main.innerHTML = `<section class="login">
     <h1>Pedir código de monitor</h1>
-    ${S.enviada ? `<div class="form"><h2 style="font-size:24px;margin-bottom:8px">Solicitud enviada</h2><p style="margin:0">Al administrador del club le ha llegado un aviso. Cuando la revise te mandará tu código por correo o WhatsApp. Con él podrás crear tu cuenta de monitor.</p>
+    ${S.enviada ? `<div class="form"><h2 style="font-size:24px;margin-bottom:8px">Solicitud enviada</h2><p style="margin:0">Al club le ha llegado un aviso. Cuando la revisen te mandarán tu código por correo o WhatsApp. Con él podrás crear tu cuenta de monitor.</p>
       <button class="btn ancho" id="s-vol">Volver</button></div>` : `
-    <p>El administrador del club recibirá tu solicitud y te mandará un código para crear tu cuenta. Cada código sirve una sola vez.</p>
+    <p>El club recibirá tu solicitud y te mandará un código para crear tu cuenta. Cada código sirve una sola vez.</p>
     <form class="form" id="f-sol" novalidate>
       <label for="s-nombre" style="margin-top:0">Nombre y apellidos</label><input id="s-nombre" autocomplete="name" maxlength="80">
       <label for="s-correo">Correo electrónico</label><input id="s-correo" type="email" autocomplete="email" maxlength="120">
@@ -1529,19 +1540,19 @@ function pintaAsis() {
     // Cada hijo y, al lado, Va / No va. Los que pide añadir los aprueba el administrador: las familias no ven la lista de alumnos.
     const hs = S.yo.hijos || [], ps = S.yo.hijosPide || [], escrito = $('#h-nuevo')?.value || '';
     el.innerHTML = `<h2>${AS.fecha ? '¿Quién viene?' : 'Tus hijos'}</h2>
-      <p class="ayuda" style="margin:0 0 10px">${!hs.length ? (ps.length ? 'Cuando el administrador lo apruebe podrás marcar aquí si va.' : 'Añade a tu hijo para marcar si va a cada plan.') : AS.fecha ? 'Marca si va al plan.' : 'Cuando haya plan podrás marcar aquí si va.'}</p>
+      <p class="ayuda" style="margin:0 0 10px">${!hs.length ? (ps.length ? 'Cuando el club lo apruebe podrás marcar aquí si va.' : 'Añade a tu hijo para marcar si va a cada plan.') : AS.fecha ? 'Marca si va al plan.' : 'Cuando haya plan podrás marcar aquí si va.'}</p>
       ${hs.map((h, i) => { const k = hijoClave(h), n = hijoNombre(h); return `<div class="nino hijo-fila"><b>${esc(n)}</b>
         ${AS.fecha ? botonesVa(k, n, R[k]) : ''}
         <button type="button" class="quita" data-quita="${i}" aria-label="Quitar a ${esc(n)}">×</button>
         ${R[k]?.pendiente ? '<small class="marco pend">⏳ Guardado en el móvil, se enviará al tener cobertura</small>' : ''}${R[k] && !R[k].pendiente && R[k].por !== S.yo.uid ? `<small class="marco">Lo marcó ${esc(R[k].porNombre)}${R[k].porRol === 'monitor' ? ' (monitor)' : ''}</small>` : ''}</div>`; }).join('')}
-      ${ps.map((n, i) => `<div class="nino hijo-fila"><b>${esc(n)}</b><button type="button" class="quita" data-nopide="${i}" aria-label="Cancelar la petición de ${esc(n)}">×</button><small class="marco">⏳ Pendiente de que lo apruebe el administrador</small></div>`).join('')}
+      ${ps.map((n, i) => `<div class="nino hijo-fila"><b>${esc(n)}</b><button type="button" class="quita" data-nopide="${i}" aria-label="Cancelar la petición de ${esc(n)}">×</button><small class="marco">⏳ Pendiente de que lo apruebe el club</small></div>`).join('')}
       ${AS.pide ? `<form class="tt-f" id="h-f" novalidate><input id="h-nuevo" maxlength="80" autocomplete="off" placeholder="Nombre y apellidos" aria-label="Nombre y apellidos de tu hijo" value="${esc(escrito)}"><button class="btn">Pedir</button></form>` : ''}
       <p class="error" id="h-err" role="alert"></p>
-      ${AS.pide ? '<p class="ayuda" style="margin:0">El administrador comprobará que es hijo tuyo.</p>' : `<button type="button" class="enlace" id="h-mas" style="min-height:44px">+ Añadir ${hs.length || ps.length ? 'otro' : 'un'} hijo</button>`}`;
+      ${AS.pide ? '<p class="ayuda" style="margin:0">El club comprobará que es hijo tuyo.</p>' : `<button type="button" class="enlace" id="h-mas" style="min-height:44px">+ Añadir ${hs.length || ps.length ? 'otro' : 'un'} hijo</button>`}`;
     const hacer = async p => { try { await p(); const f = AS.fecha; AS.listo = false; asistencia(f); } catch (x) { $('#h-err').textContent = msgErr(x); } };
     el.querySelectorAll('[data-quita]').forEach(b => b.onclick = () => {
       const i = +b.dataset.quita;
-      confirmar(`¿Quitar a ${hijoNombre(hs[i])} de tus hijos? Para volver a ponerlo tendrá que aprobarlo el administrador.`, 'Quitar', () => hacer(() => B.guardarHijos(hs.filter((_, j) => j !== i))));
+      confirmar(`¿Quitar a ${hijoNombre(hs[i])} de tus hijos? Para volver a ponerlo tendrá que aprobarlo el club.`, 'Quitar', () => hacer(() => B.guardarHijos(hs.filter((_, j) => j !== i))));
     });
     el.querySelectorAll('[data-nopide]').forEach(b => b.onclick = () => hacer(() => B.pedirHijos(ps.filter((_, j) => j !== +b.dataset.nopide))));
     const hm = $('#h-mas'); if (hm) hm.onclick = () => { AS.pide = true; pintaAsis(); $('#h-nuevo').focus(); };
@@ -1959,7 +1970,7 @@ const reacHTML = m => {
 function vChat() {
   const c = S.chat;
   main.innerHTML = `<div class="chat">
-    <div class="chat-cab">${c.fijo ? '' : `<button class="volver" id="volver" aria-label="Volver">${I.atras}</button>`}<span class="av">${ini(c.titulo)}</span><div style="flex:1"><b>${esc(c.titulo)}</b>${S.yo.rol === 'padre' && c.ruta[0] === 'chats' ? '<button type="button" class="enlace sale-g" id="sale-g">Salir del grupo</button>' : S.yo.rol === 'monitor' && c.ruta[0] === 'chats' ? '<button type="button" class="enlace cods-g" id="cods-g">Ver códigos</button>' : `<span>${esc(c.sub || '')}</span>`}</div>${S.yo.rol === 'monitor' && c.ruta[0] === 'chats' ? `<button class="volver" id="ver-fam" aria-label="Familias y teléfonos" title="Familias y teléfonos">${I.grupo}</button>` : ''}${S.yo.admin && c.ruta[0] === 'chats' ? `<button class="volver" id="borrar-chat" aria-label="Borrar este chat" title="Borrar este chat">${I.borrar}</button>` : ''}</div>
+    <div class="chat-cab">${c.fijo ? '' : `<button class="volver" id="volver" aria-label="Volver">${I.atras}</button>`}<span class="av">${ini(c.titulo)}</span><div style="flex:1"><b>${esc(c.titulo)}</b>${S.yo.rol === 'padre' && c.ruta[0] === 'chats' ? '<button type="button" class="enlace sale-g" id="sale-g">Salir del grupo</button>' : S.yo.rol === 'monitor' && c.ruta[0] === 'chats' ? '<button type="button" class="enlace cods-g" id="cods-g">Ver códigos</button>' : `<span>${esc(c.sub || '')}</span>`}</div>${S.yo.rol === 'monitor' && c.ruta[0] === 'chats' ? `<button class="volver" id="ver-fam" aria-label="Familias y teléfonos" title="Familias y teléfonos">${I.grupo}</button>` : ''}${gestiona(S.yo) && c.ruta[0] === 'chats' ? `<button class="volver" id="borrar-chat" aria-label="Borrar este chat" title="Borrar este chat">${I.borrar}</button>` : ''}</div>
     <div class="fijado" id="fij" hidden></div>
     <div class="msgs" id="msgs"></div>
     <div class="resp-barra" id="resp-b" hidden></div>
@@ -2118,7 +2129,7 @@ function vChat() {
       const sep = (d !== dia ? `<span class="dia">${esc(d)}</span>` : '') + (m.id && m.id === linea ? '<span class="linea-n" id="linea">Mensajes nuevos</span>' : '');
       dia = d; prev = m.autor;
       const k = colorDe(m.autor), cls = `m ${mio ? 'mio' : k} ${seguido ? 'seguido' : ''} ${ultimo ? 'cola' : ''} ${nuevo ? 'recien' : ''} ${m.menc?.[S.yo.uid] ? 'para-mi' : ''}`;
-      const burbuja = `<div class="${cls}" data-mid="${esc(m.id || '')}">${!mio && !seguido ? `<span class="de">${esc(m.nombre)} <i>· ${esc(ROLES[m.rol]?.n || '')}</i></span>` : ''}${m.resp ? `<button type="button" class="cita" data-ir="${esc(m.resp.id)}" aria-label="Ver el mensaje al que responde"><b>${esc(m.resp.autor === S.yo.uid ? 'Tú' : m.resp.nombre)}</b><span>${esc(citado(m.resp))}</span></button>` : ''}<p>${textoMsg(m)}</p>${reacHTML(m)}<time>${m.id && !m.pendiente ? `<button class="x mas" data-mas="${esc(m.id)}" aria-label="Reaccionar y más opciones">☺</button><button class="x" data-resp="${esc(m.id)}" aria-label="Responder a este mensaje">Responder</button>` : ''}${S.yo.admin && m.id ? `<button class="x" data-borra="${esc(m.id)}" aria-label="Borrar mensaje">Borrar</button>` : ''}${m.pendiente ? '<span title="Se enviará al tener cobertura">⏳ </span>' : ''}${m.editado ? 'corregido · ' : ''}${hora(m.creado)}</time></div>`;
+      const burbuja = `<div class="${cls}" data-mid="${esc(m.id || '')}">${!mio && !seguido ? `<span class="de">${esc(m.nombre)} <i>· ${esc(ROLES[m.rol]?.n || '')}</i></span>` : ''}${m.resp ? `<button type="button" class="cita" data-ir="${esc(m.resp.id)}" aria-label="Ver el mensaje al que responde"><b>${esc(m.resp.autor === S.yo.uid ? 'Tú' : m.resp.nombre)}</b><span>${esc(citado(m.resp))}</span></button>` : ''}<p>${textoMsg(m)}</p>${reacHTML(m)}<time>${m.id && !m.pendiente ? `<button class="x mas" data-mas="${esc(m.id)}" aria-label="Reaccionar y más opciones">☺</button><button class="x" data-resp="${esc(m.id)}" aria-label="Responder a este mensaje">Responder</button>` : ''}${(S.yo.admin || (gestiona(S.yo) && c.ruta[0] === 'chats')) && m.id ? `<button class="x" data-borra="${esc(m.id)}" aria-label="Borrar mensaje">Borrar</button>` : ''}${m.pendiente ? '<span title="Se enviará al tener cobertura">⏳ </span>' : ''}${m.editado ? 'corregido · ' : ''}${hora(m.creado)}</time></div>`;
       return sep + (mio ? burbuja : `<div class="fila ${seguido ? 'seguido' : ''} ${nuevo ? 'recien' : ''}"><span class="av-m ${k}" aria-hidden="true">${ultimo ? ini(m.nombre) : ''}</span>${burbuja}</div>`);
     }).join('') : `<div class="aviso">${ilus('mensajes')}<p>${c.nuevo ? `Escribe el primer mensaje a ${esc(c.titulo)}. Lo verá en su pestaña Mensajes y podrá contestarte.` : 'Aún no hay mensajes. ¡Escribe el primero!'}</p></div>`;
     if (aLinea) { const l = $('#linea'); box.scrollTop = Math.max(0, l.offsetTop - box.offsetTop - 60); }
@@ -2270,7 +2281,7 @@ function vPrecep() {
   S.precep ||= { curso: cursoDe(new Date()), de: S.yo.uid, abiertas: {} };
   const P = S.precep, mio = P.de === S.yo.uid;
   main.innerHTML = `<section class="seccion"><h1>Preceptuados</h1><p>${mio ? 'Marca cada mes si ya has tenido la preceptuación con cada uno y apunta de qué habéis hablado. Las notas solo las ves tú.' : 'Estás viendo los preceptuados de otro monitor. Solo se ve la tabla: sus alumnos y los meses marcados.'}</p>
-    ${S.yo.admin ? '<label for="pc-de">Ver los de</label><select id="pc-de"><option>Cargando…</option></select>' : ''}
+    ${gestiona(S.yo) ? '<label for="pc-de">Ver los de</label><select id="pc-de"><option>Cargando…</option></select>' : ''}
     <div class="pc-cab"><button class="btn claro" id="pc-ant" aria-label="Curso anterior">‹</button><b>Curso ${P.curso}-${String(P.curso + 1).slice(2)}</b><button class="btn claro" id="pc-sig" aria-label="Curso siguiente">›</button>
     ${mio ? '<button class="btn" id="pc-elegir">Elegir alumnos</button>' : ''}</div></section>
     <div id="pc"><p class="ayuda" style="padding:0 20px">Cargando…</p></div>`;
@@ -2360,7 +2371,7 @@ function vPrecep() {
   if (mio) B.estadisticas().then(d => { alej = rachasSinVenir(d); pintaP(); }).catch(() => {});
   escuchar(B.oirAsignaciones(a => { asign = a; Object.defineProperty(asign, '__listo', { value: true }); apuntar(); }));
   escuchar(B.oirPersonas(us => { ninos = mapaNinos(us); }));
-  if (S.yo.admin) escuchar(B.oirUsuarios(us => {
+  if (gestiona(S.yo)) escuchar(B.oirUsuarios(us => {
     const s = $('#pc-de'); if (!s) return;
     const mons = us.filter(u => u.rol === 'monitor').sort((a, b) => String(a.nombre).localeCompare(String(b.nombre), 'es'));
     s.innerHTML = mons.map(u => `<option value="${esc(u.id)}" ${u.id === P.de ? 'selected' : ''}>${esc(u.nombre)}${u.id === S.yo.uid ? ' (tú)' : ''}</option>`).join('');
@@ -2540,11 +2551,11 @@ function montarPestanasAdmin() { main.querySelectorAll('[data-av]').forEach(b =>
 function vAdmin() {
   if (S.adminVista === 'stats') return vEstadisticas();
   S.filtro ||= { q: '', rol: '' };
-  main.innerHTML = `<section class="seccion"><h1>Administración</h1><p>Control total del club: cuentas, roles, bloqueos y códigos de monitor.</p>${pestanasAdmin()}</section>
+  main.innerHTML = `<section class="seccion"><h1>Administración</h1><p>${S.yo.admin ? 'Control total del club: cuentas, roles, bloqueos, coordinadores y códigos de monitor.' : 'Como coordinador llevas las cuentas, los bloqueos y los códigos de monitor. La cuenta del administrador y las de otros coordinadores solo las cambia el administrador.'}</p>${pestanasAdmin()}</section>
     <section class="seccion" style="padding-top:6px"><h2>Personas</h2></section>
     <div class="caja"><label for="a-q" style="margin-top:0">Buscar personas</label>
       <input id="a-q" placeholder="Nombre o correo" value="${esc(S.filtro.q)}">
-      <div class="filtros" id="a-rol">${[['', 'Todos'], ['monitor', 'Monitores'], ['padre', 'Familias'], ['alumno', 'Alumnos'], ['bloq', 'Bloqueados']].map(([k, n]) => `<button data-f="${k}" class="${S.filtro.rol === k ? 'on' : ''}">${n}</button>`).join('')}</div></div>
+      <div class="filtros" id="a-rol">${[['', 'Todos'], ['monitor', 'Monitores'], ['coord', 'Coordinadores'], ['padre', 'Familias'], ['alumno', 'Alumnos'], ['bloq', 'Bloqueados']].map(([k, n]) => `<button data-f="${k}" class="${S.filtro.rol === k ? 'on' : ''}">${n}</button>`).join('')}</div></div>
     <div id="a-cuenta" class="cuenta"></div>
     <ul class="usuarios" id="a-lst"></ul>
     <section class="seccion"><h2>Códigos de monitor</h2><p>Cada código sirve para crear una sola cuenta de monitor. Puedes crear uno a mano o desde la pestaña Solicitudes.</p></section>
@@ -2552,30 +2563,34 @@ function vAdmin() {
       <div class="codigos" id="cm-lst"></div></div>`;
   montarPestanasAdmin();
   let usuarios = [];
+  const esCoord = u => u.id !== B.adminUid && gestiona(u), intocable = u => u.id === S.yo.uid || u.id === B.adminUid || (esCoord(u) && !S.yo.admin);
   const pinta = () => {
     const q = S.filtro.q.toLowerCase(), f = S.filtro.rol;
     // Si hay dos perfiles con el mismo correo, el más viejo es de una cuenta que se borró en Firebase y se volvió a crear.
     const antigua = u => u.correo && usuarios.some(o => o.id !== u.id && o.correo === u.correo && (o.creado || 0) > (u.creado || 0));
     const vis = usuarios.filter(u => (!q || `${u.nombre} ${u.correo || ''}`.toLowerCase().includes(q))
-      && (!f || (f === 'bloq' ? u.bloqueado : u.rol === f))).sort((a, b) => String(a.nombre).localeCompare(String(b.nombre), 'es'));
+      && (!f || (f === 'bloq' ? u.bloqueado : f === 'coord' ? esCoord(u) : u.rol === f))).sort((a, b) => String(a.nombre).localeCompare(String(b.nombre), 'es'));
     const n = r => usuarios.filter(u => u.rol === r).length;
     $('#a-cuenta').textContent = `${usuarios.length} cuentas: ${n('monitor')} monitores, ${n('padre')} familias y ${n('alumno')} alumnos.`;
     $('#a-lst').innerHTML = vis.length ? vis.map(u => { const yo = u.id === S.yo.uid; return `<li class="${u.bloqueado ? 'bloq' : ''}">
       <span class="av">${ini(u.nombre)}</span>
-      <div class="dat"><b>${esc(u.nombre)}${yo ? ' (tú)' : ''}</b><small>${esc(u.correo || (u.usuario ? 'Alumno sin correo' : 'Sin correo guardado'))}${u.telefono ? ` · <a href="tel:${esc(u.telefono.replace(/\s/g, ''))}">${esc(u.telefono)}</a>` : ''}${u.bloqueado ? ' · Bloqueada' : ''}${u.creado ? ` · Creada el ${new Date(u.creado).toLocaleDateString('es-ES')}` : ''}${antigua(u) ? ' · <b class="antigua">Cuenta antigua repetida: bórrala</b>' : ''}</small></div>
-      ${yo ? '<span class="cod">Admin</span>' : `<div class="acc">
+      <div class="dat"><b>${esc(u.nombre)}${yo ? ' (tú)' : ''}${esCoord(u) && !intocable(u) ? ' <span class="est cod-l">Coordinador</span>' : ''}</b><small>${esc(u.correo || (u.usuario ? 'Alumno sin correo' : 'Sin correo guardado'))}${u.telefono ? ` · <a href="tel:${esc(u.telefono.replace(/\s/g, ''))}">${esc(u.telefono)}</a>` : ''}${u.bloqueado ? ' · Bloqueada' : ''}${u.creado ? ` · Creada el ${new Date(u.creado).toLocaleDateString('es-ES')}` : ''}${antigua(u) ? ' · <b class="antigua">Cuenta antigua repetida: bórrala</b>' : ''}</small></div>
+      ${intocable(u) ? `<span class="est cod-l">${u.id === B.adminUid ? 'Administrador' : 'Coordinador'}</span>` : `<div class="acc">
         <select data-rol="${esc(u.id)}" aria-label="Rol de ${esc(u.nombre)}">${Object.entries(ROLES).map(([k, r]) => `<option value="${k}" ${u.rol === k ? 'selected' : ''}>${r.n}</option>`).join('')}</select>
         <button class="btn claro" data-bloq="${esc(u.id)}">${u.bloqueado ? 'Desbloquear' : 'Bloquear'}</button>
-        <button class="btn claro peligro-txt" data-del="${esc(u.id)}" aria-label="Eliminar a ${esc(u.nombre)}">${I.borrar}</button></div>`}
+        <button class="btn claro peligro-txt" data-del="${esc(u.id)}" aria-label="Eliminar a ${esc(u.nombre)}">${I.borrar}</button>
+        ${S.yo.admin && u.rol === 'monitor' && (esCoord(u) || !u.bloqueado) ? `<button class="btn claro" data-coord="${esc(u.id)}">${esCoord(u) ? 'Quitar coordinador' : 'Hacer coordinador'}</button>` : ''}</div>`}
     </li>`; }).join('') : '<p class="vacio" style="padding:30px">No hay nadie con ese filtro.</p>';
   };
   $('#a-q').oninput = e => { S.filtro.q = e.target.value; pinta(); };
   $('#a-rol').onclick = e => { const b = e.target.closest('[data-f]'); if (!b) return; S.filtro.rol = b.dataset.f; $('#a-rol').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); pinta(); };
   const lst = $('#a-lst');
-  lst.onchange = async e => { const s = e.target.closest('[data-rol]'); if (!s) return; try { await B.cambiarUsuario(s.dataset.rol, { rol: s.value }); } catch (x) { alertar(msgErr(x)); pinta(); } };
+  lst.onchange = async e => { const s = e.target.closest('[data-rol]'); if (!s) return; const cu = usuarios.find(x => x.id === s.dataset.rol); try { await B.cambiarUsuario(s.dataset.rol, { rol: s.value, ...(cu?.coordinador ? { coordinador: false } : {}) }); } catch (x) { alertar(msgErr(x)); pinta(); } };
   lst.onclick = e => {
-    const b = e.target.closest('[data-bloq],[data-del]'); if (!b) return;
-    const u = usuarios.find(x => x.id === (b.dataset.bloq || b.dataset.del)); if (!u) return;
+    const b = e.target.closest('[data-bloq],[data-del],[data-coord]'); if (!b) return;
+    const u = usuarios.find(x => x.id === (b.dataset.bloq || b.dataset.del || b.dataset.coord)); if (!u) return;
+    if (b.dataset.coord) return esCoord(u) ? confirmar(`${u.nombre} volverá a ser solo monitor. No pierde sus grupos, sus mensajes ni sus preceptuados.`, 'Quitar', () => B.cambiarUsuario(u.id, { coordinador: false }))
+      : confirmar(`${u.nombre} seguirá siendo monitor y además podrá aprobar, bloquear y eliminar cuentas, crear códigos de monitor, ver las estadísticas y borrar grupos. No podrá leer los privados de otros monitores ni nombrar coordinadores.`, 'Hacer coordinador', () => B.cambiarUsuario(u.id, { coordinador: true }));
     if (b.dataset.bloq) return confirmar(u.bloqueado ? `${u.nombre} podrá volver a usar la app.` : `${u.nombre} no podrá ver el plan ni escribir en ningún chat hasta que lo desbloquees.`,
       u.bloqueado ? 'Desbloquear' : 'Bloquear', () => B.cambiarUsuario(u.id, { bloqueado: !u.bloqueado }));
     confirmar(`Se eliminará el perfil de ${u.nombre}. No podrá entrar en la app. Sus mensajes se quedan en los chats.`, 'Eliminar', () => B.borrarUsuario(u.id));
@@ -2639,7 +2654,7 @@ if ('serviceWorker' in navigator && isSecureContext) {
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (!recargada && navigator.serviceWorker.controller) { recargada = true; location.reload(); } });
 }
 // Comprueba si hay una versión publicada más nueva que la abierta (al abrir y al volver a la app) y, si la hay, recarga.
-const VERSION_APP = '2026-12-17-2';
+const VERSION_APP = '2026-12-17-3';
 async function mirarVersion() {
   try {
     const v = (await fetch('version.json', { cache: 'no-store' }).then(r => r.json())).v;
@@ -2670,7 +2685,7 @@ const lsP = (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.remo
 const avisosOn = () => AV_OK() && Notification.permission === 'granted' && lsL('zarco-avisos') !== 'off';
 const queAvisa = () => S.yo.rol === 'padre' ? 'cuando haya plan nuevo o cambios, cuando os escriba un monitor y el jueves si aún no habéis dicho si vuestro hijo va.'
   : S.yo.rol === 'alumno' ? 'cuando haya plan nuevo o cambios y cuando te escriba un monitor.'
-  : `cuando haya plan nuevo o cambios y cuando te contesten por privado o en tus grupos${S.yo.admin ? ', y cuando haya una cuenta por aprobar o alguien pida un código de monitor' : ''}.`;
+  : `cuando haya plan nuevo o cambios y cuando te contesten por privado o en tus grupos${gestiona(S.yo) ? ', y cuando haya una cuenta por aprobar o alguien pida un código de monitor' : ''}.`;
 async function activarAvisos() {
   if (!AV_OK()) return 'no';
   let p = Notification.permission;

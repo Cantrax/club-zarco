@@ -24,6 +24,14 @@ Hay una sola cuenta de administrador, la del dueño de la app. Entra con el perf
 Su identificador está en dos sitios que tienen que coincidir: `esAdmin()` en `web/firestore.rules` y `adminUid` en `web/config.js`.
 Eliminar un perfil no borra la cuenta de acceso: para borrarla del todo, consola de Firebase → Authentication.
 
+### Coordinadores
+
+Son monitores con casi todos los permisos del administrador. **Solo el administrador los nombra o los quita**: Admin → Personas → «Hacer coordinador» en la cuenta de un monitor.
+- **Pueden:** aprobar y rechazar cuentas e hijos, crear códigos de monitor, bloquear, eliminar y cambiar el tipo de las cuentas de monitores, familias y alumnos, ver las estadísticas y la tabla de preceptuados de otros (sin notas), y borrar grupos y mensajes de los grupos. Les llegan los mismos avisos que al administrador.
+- **No pueden:** leer los privados de otros monitores, nombrar coordinadores, ni tocar la cuenta del administrador o de otro coordinador.
+
+Es el campo `coordinador: true` en `usuarios/{uid}`. Lo comprueban `esCoordinador()`, `gestiona()` y `puedeTocar()` en `web/firestore.rules`, `gestiona()` en `web/index.html` y `gestores` en `servidor/avisos.mjs`.
+
 ## Instalar en el móvil (PWA)
 
 La app se puede instalar como una app normal, con el icono del club y a pantalla completa:
@@ -40,7 +48,7 @@ Qué avisa:
 - **Plan nuevo o cambiado** → a todos (menos a quien lo edita).
 - **Mensajes privados** → a quien los recibe.
 - **Mensajes en los grupos de familias** → a los padres del grupo y al monitor que lo creó.
-- **Solicitudes de código de monitor, cuentas nuevas e hijos por aprobar** → al administrador.
+- **Solicitudes de código de monitor, cuentas nuevas e hijos por aprobar** → al administrador y a los coordinadores.
 - **La tarde antes del plan (18:00–22:00)** → a los padres que aún no han dicho si su hijo va (o que no han elegido a sus hijos).
 
 Cómo funciona: cada móvil guarda su «dirección de avisos» en `push/{uid}`. El programa `servidor/avisos.mjs` lo ejecuta GitHub cada 15 minutos (`.github/workflows/avisos.yml`), mira qué ha pasado desde la vez anterior (lo apunta en `sistema/avisos`) y manda los avisos con Firebase Cloud Messaging. Todo gratis. GitHub a veces se retrasa unos minutos.
@@ -62,7 +70,7 @@ Pestaña **Preceptuados** (solo monitores). Cada monitor:
 - En la tabla marca, mes a mes del curso (septiembre a junio), si ya ha tenido la preceptuación con cada uno. Arriba de cada mes sale cuántos lleva (p. ej. 3/5); el mes actual está resaltado. Con ‹ › se cambia de curso.
 - En **Notas**, debajo de cada nombre, apunta de qué han hablado (con fecha); se pueden borrar.
 
-**Las notas solo las ve el monitor que las escribe**, ni siquiera el administrador (lo impiden las reglas de Firebase). De los demás monitores («Ver los de…»), el administrador solo ve la tabla: los nombres y los meses marcados. No puede cambiar nada. Quien tenga acceso a la consola de Firebase sí podría abrir la base de datos.
+**Las notas solo las ve el monitor que las escribe**, ni siquiera el administrador (lo impiden las reglas de Firebase). De los demás monitores («Ver los de…»), el administrador y los coordinadores solo ven la tabla: los nombres y los meses marcados. No pueden cambiar nada. Quien tenga acceso a la consola de Firebase sí podría abrir la base de datos.
 
 Cada alumno solo puede ser preceptuado de **un monitor**. Al elegir alumnos, los que ya tiene otro salen con «Ya está con …» y, si se intenta marcar, sale un aviso y no deja cogerlo (también lo impiden las reglas de Firebase). El registro de quién tiene a cada alumno está en `asignacionPrecep/{clave}`: los monitores solo ven ahí el nombre del alumno y de su monitor, nunca las notas ni los meses. Se guarda en `preceptuacion/{uid}` (la lista), `preceptuacion/{uid}/meses/{clave}` (los meses) y `preceptuacion/{uid}/ninos/{clave}` (las notas). Los meses antiguos, que estaban con las notas, se pasan solos cuando el monitor abre la pestaña.
 
@@ -95,7 +103,7 @@ La app guarda en el móvil lo último que vio (caché de Firestore) y abre aunqu
 
 ## Cuentas de familias y alumnos: hay que aprobarlas
 
-Cualquiera puede crearse la cuenta, pero **no ve nada hasta que el administrador la aprueba** (lo impiden también las reglas de Firebase). Solo él puede aprobar o rechazar.
+Cualquiera puede crearse la cuenta, pero **no ve nada hasta que el administrador o un coordinador la aprueba** (lo impiden también las reglas de Firebase). Solo ellos pueden aprobar o rechazar.
 
 1. La familia escribe al registrarse el nombre de sus hijos. Le sale «Tu cuenta está pendiente»; cuando se aprueba, la app se abre sola.
 2. Al administrador le sale un aviso en la app (y en el móvil, si tiene los avisos activados) y un número en **Solicitudes → Cuentas**.
