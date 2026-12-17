@@ -39,7 +39,7 @@ Qué avisa:
 - **Plan nuevo o cambiado** → a todos (menos a quien lo edita).
 - **Mensajes privados** → a quien los recibe.
 - **Mensajes en los grupos de familias** → a los padres del grupo y al monitor que lo creó.
-- **Solicitudes de código de monitor** → al administrador.
+- **Solicitudes de código de monitor, cuentas nuevas e hijos por aprobar** → al administrador.
 - **La tarde antes del plan (18:00–22:00)** → a los padres que aún no han dicho si su hijo va (o que no han elegido a sus hijos).
 
 Cómo funciona: cada móvil guarda su «dirección de avisos» en `push/{uid}`. El programa `servidor/avisos.mjs` lo ejecuta GitHub cada 15 minutos (`.github/workflows/avisos.yml`), mira qué ha pasado desde la vez anterior (lo apunta en `sistema/avisos`) y manda los avisos con Firebase Cloud Messaging. Todo gratis. GitHub a veces se retrasa unos minutos.
@@ -92,6 +92,19 @@ La app guarda en el móvil lo último que vio (caché de Firestore) y abre aunqu
 | Probar en local | `npm run local` y abrir `http://127.0.0.1:8766` (con la config puesta, `?demo` fuerza el modo de prueba) |
 | Publicar en Firebase (web + reglas) | `npm run deploy` |
 
+## Cuentas de familias y alumnos: hay que aprobarlas
+
+Cualquiera puede crearse la cuenta, pero **no ve nada hasta que el administrador la aprueba** (lo impiden también las reglas de Firebase). Solo él puede aprobar o rechazar.
+
+1. La familia escribe al registrarse el nombre de sus hijos. Le sale «Tu cuenta está pendiente»; cuando se aprueba, la app se abre sola.
+2. Al administrador le sale un aviso en la app (y en el móvil, si tiene los avisos activados) y un número en **Solicitudes → Cuentas**.
+3. En cada nombre de hijo elige qué alumno es, lo añade tal cual si no tiene cuenta, o no se lo pone. Después **Aprobar** o **Rechazar**.
+
+- Una familia puede quitarse hijos, pero para añadir otro tiene que pedirlo («+ Añadir otro hijo») y lo aprueba también el administrador. Las familias ya no ven la lista de alumnos.
+- **Rechazadas**: no ven nada; se pueden aprobar si fue un error, o eliminar.
+- **Por repasar**: las cuentas de antes de este cambio siguen funcionando. «Está bien» las quita de la lista; las que no se conozcan se bloquean.
+- En `usuarios/{uid}`: `pendiente`, `rechazado`, `hijosPide` (nombres escritos por la familia), `pide` (cuándo lo pidió) y `aprobado`. `hijos` y `hijosClaves` solo los añade el administrador.
+
 ## Cuentas de monitor
 
 Para crear una cuenta de monitor hace falta un **código de un solo uso** (colección `codigoMonitor`): al registrarse se marca como usado y ya no sirve para nadie más.
@@ -105,8 +118,8 @@ También puedes crear códigos a mano en Admin → Códigos de monitor.
 ## Asistencia al plan
 
 - En la pantalla del plan, **solo los padres** marcan **Va / No va** por cada hijo (y los monitores, si un padre avisa por teléfono). El alumno no puede marcar: solo ve si sus padres lo han apuntado.
-- Los padres **eligen a sus hijos de un desplegable** con todos los alumnos que tienen cuenta en la app (colección `alumnos`), y al lado marcan Va / No va. Con «+ Añadir otro hijo» añaden más; con × los quitan. Ya no se escriben nombres al registrarse.
-- Cada alumno se apunta solo en la lista al registrarse; los que ya tenían cuenta se apuntan la primera vez que un monitor abre el plan. Al borrar un alumno desde Admin sale también de la lista.
+- Los hijos de cada familia los pone el administrador al aprobar la cuenta (mira «Cuentas de familias y alumnos»). Con «+ Añadir otro hijo» la familia pide otro; con × lo quita.
+- Cada alumno entra en la lista (`alumnos`, solo para monitores) cuando se aprueba su cuenta; los que ya tenían cuenta se apuntan la primera vez que un monitor abre el plan. Al borrar un alumno desde Admin sale también de la lista.
 - Un niño se reconoce por su nombre y primer apellido: así el alumno ve lo que han marcado sus padres. Conviene que lo escriban igual.
 - Los monitores ven arriba del plan cuántos van, cuántos no y cuántos no han respondido, con la lista de todos los niños (alumnos con cuenta e hijos que han dado los padres). También pueden marcar ellos, por ejemplo si un padre avisa por teléfono.
 - Se guarda por fecha del plan: `asistencia/{fecha}/respuestas/{nombre.apellido}`.

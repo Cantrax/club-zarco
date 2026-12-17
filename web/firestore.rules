@@ -6,8 +6,8 @@ service cloud.firestore {
     function esAdmin() { return dentro() && request.auth.uid == 'kJvLaC0dsSfgyCa27Hy0o5ID8zK2'; }
     function yo() { return get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data; }
     function miRol() { return yo().rol; }
-    // Cuenta no bloqueada por el administrador.
-    function activo() { return esAdmin() || (dentro() && yo().get('bloqueado', false) == false); }
+    // Cuenta aprobada y no bloqueada por el administrador. Las de familias y alumnos nacen con «pendiente» y solo él se lo quita.
+    function activo() { return esAdmin() || (dentro() && yo().get('bloqueado', false) == false && yo().get('pendiente', false) == false); }
     function esMonitor() { return esAdmin() || (dentro() && miRol() == 'monitor' && activo()); }
     function nuevo() { return request.resource.data; }
     // Un mensaje válido: lo firma quien lo manda, con su rol real, texto de 1 a 1000 caracteres y hora del servidor.
@@ -52,27 +52,39 @@ service cloud.firestore {
       allow list: if esMonitor();
       allow delete: if dentro() && (request.auth.uid == uid || esAdmin());
       allow create: if dentro() && request.auth.uid == uid
-        && nuevo().keys().hasOnly(['rol', 'nombre', 'correo', 'usuario', 'clave', 'telefono', 'hijos', 'hijosClaves', 'chats', 'creado', 'codigoMonitor'])
+        && nuevo().keys().hasOnly(['rol', 'nombre', 'correo', 'usuario', 'clave', 'telefono', 'hijosPide', 'chats', 'creado', 'codigoMonitor', 'pendiente', 'pide'])
         && (!('telefono' in nuevo()) || (nuevo().telefono is string && nuevo().telefono.size() <= 20))
         && nuevo().nombre is string && nuevo().nombre.size() > 1 && nuevo().nombre.size() <= 80
         && nuevo().chats == []
-        && (nuevo().rol == 'alumno' || esAdmin()
-            || (nuevo().rol == 'padre' && nuevo().telefono is string && nuevo().telefono.size() >= 9 && (!('hijos' in nuevo()) || hijosValidos()))
+        && (esAdmin()
+            || (nuevo().rol == 'alumno' && nacePendiente() && nuevo().clave is string && nuevo().clave.size() > 0 && !('hijosPide' in nuevo()))
+            || (nuevo().rol == 'padre' && nacePendiente() && nuevo().telefono is string && nuevo().telefono.size() >= 9
+                && !('clave' in nuevo()) && nuevo().hijosPide is list && peticionValida())
             || (nuevo().rol == 'monitor' && nuevo().codigoMonitor is string
                 && nuevo().telefono is string && nuevo().telefono.size() >= 9
                 && get(/databases/$(database)/documents/codigoMonitor/$(nuevo().codigoMonitor)).data.get('usadoPor', null) == null
                 && getAfter(/databases/$(database)/documents/codigoMonitor/$(nuevo().codigoMonitor)).data.usadoPor == request.auth.uid));
-      // El usuario solo cambia su lista de chats; el administrador puede cambiar rol, nombre y bloqueo.
+      function nacePendiente() { return nuevo().pendiente == true && nuevo().pide == request.time; }
+      // Nombres de hijos que pide una familia. Los hijos de verdad (hijos, hijosClaves) solo los pone el administrador.
+      function peticionValida() {
+        return !('hijosPide' in nuevo()) || (nuevo().hijosPide is list && nuevo().hijosPide.size() <= 8 && nuevo().hijosPide.join(',').size() <= 700);
+      }
+      function soloQuitaHijos() {
+        return !nuevo().diff(resource.data).affectedKeys().hasAny(['hijos', 'hijosClaves'])
+          || (hijosValidos() && resource.data.get('hijos', []).hasAll(nuevo().hijos) && resource.data.get('hijosClaves', []).hasAll(nuevo().hijosClaves));
+      }
       function hijosValidos() {
         return nuevo().hijos is list && nuevo().hijos.size() >= 0 && nuevo().hijos.size() <= 8
           && nuevo().hijosClaves is list && nuevo().hijosClaves.size() == nuevo().hijos.size();
       }
-      // El usuario cambia sus chats, su teléfono y sus hijos; un alumno puede poner su clave una vez si no la tenía.
+      // El usuario cambia sus chats y su teléfono, quita hijos y pide añadir otros; un alumno puede poner su clave una vez si no la tenía.
       allow update: if (dentro() && request.auth.uid == uid
-          && nuevo().diff(resource.data).affectedKeys().hasOnly(['chats', 'telefono', 'hijos', 'hijosClaves', 'clave'])
-          && (!('hijos' in nuevo()) || hijosValidos())
-          && (!('clave' in resource.data) || nuevo().clave == resource.data.clave))
-        || (esAdmin() && nuevo().diff(resource.data).affectedKeys().hasOnly(['rol', 'nombre', 'bloqueado'])
+          && nuevo().diff(resource.data).affectedKeys().hasOnly(['chats', 'telefono', 'hijos', 'hijosClaves', 'hijosPide', 'pide', 'clave'])
+          && soloQuitaHijos() && peticionValida()
+          && (!nuevo().diff(resource.data).affectedKeys().hasAny(['hijosPide', 'pide'])
+              || (resource.data.rol == 'padre' && (!('pide' in nuevo()) || nuevo().pide == request.time)))
+          && (!nuevo().diff(resource.data).affectedKeys().hasAny(['clave']) || (resource.data.rol == 'alumno' && !('clave' in resource.data))))
+        || (esAdmin() && nuevo().diff(resource.data).affectedKeys().hasOnly(['rol', 'nombre', 'bloqueado', 'pendiente', 'rechazado', 'pide', 'hijosPide', 'aprobado', 'hijos', 'hijosClaves'])
             && nuevo().rol in ['monitor', 'padre', 'alumno'])
         // Un monitor solo puede quitar chats de la lista de una familia (al sacarla de un grupo), no añadir ni cambiar nada más.
         || (esMonitor() && resource.data.rol == 'padre' && nuevo().diff(resource.data).affectedKeys().hasOnly(['chats'])
@@ -174,13 +186,13 @@ service cloud.firestore {
       allow read, write: if esMonitor();
     }
 
-    // Lista de alumnos del club (nombre de cada uno), para que los padres elijan a sus hijos.
+    // Lista de alumnos del club (nombre de cada uno): solo para monitores. Las familias no la ven.
     match /alumnos/{clave} {
       function yoDespues() { return getAfter(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data; }
-      allow read: if dentro() && activo();
+      allow read: if esMonitor();
       allow create, update: if nuevo().keys().hasOnly(['nombre', 'uid'])
         && nuevo().nombre is string && nuevo().nombre.size() > 1 && nuevo().nombre.size() <= 80
-        && (esMonitor() || (dentro() && nuevo().uid == request.auth.uid
+        && (esMonitor() || (dentro() && activo() && nuevo().uid == request.auth.uid
             && yoDespues().rol == 'alumno' && yoDespues().get('clave', '') == clave));
       allow delete: if esAdmin();
     }

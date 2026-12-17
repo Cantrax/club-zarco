@@ -3,7 +3,7 @@
 //   · plan nuevo o cambiado → a todos (menos a quien lo ha editado)
 //   · mensajes privados → a quien los recibe (monitor, padre o alumno)
 //   · mensajes en los grupos de familias → a los padres del grupo y al monitor que lo creó
-//   · solicitudes de código de monitor → al administrador
+//   · solicitudes de código de monitor, cuentas nuevas e hijos por aprobar → al administrador
 //   · la tarde antes del plan (de 18:00 a 22:00) → a los padres que aún no han dicho si su hijo va
 // Apunta por dónde va en sistema/avisos. Con --prueba no manda ni apunta nada: solo dice qué mandaría.
 import { readFileSync } from 'node:fs';
@@ -28,7 +28,7 @@ const avisos = [];   // { uid, titulo, cuerpo, tag }
 
 const corto = (t, n = 140) => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1) + '…' : t; };
 const usuarios = Object.fromEntries((await db.collection('usuarios').get()).docs.map(d => [d.id, d.data()]));
-const activo = uid => usuarios[uid] && !usuarios[uid].bloqueado;
+const activo = uid => usuarios[uid] && !usuarios[uid].bloqueado && !usuarios[uid].pendiente;
 const enRango = (col, campo) => col.where(campo, '>', desde).where(campo, '<=', ahora);
 const mensajesNuevos = async ref => (await enRango(ref.collection('mensajes'), 'creado').orderBy('creado').get()).docs.map(d => d.data());
 
@@ -95,6 +95,14 @@ for (const d of (await enRango(db.collection('chats'), 'actualizado').get()).doc
 for (const d of (await enRango(db.collection('solicitudesMonitor'), 'creado').get()).docs)
   avisos.push({ uid: ADMIN_UID, titulo: '🙋 Nueva solicitud de código de monitor', cuerpo: corto(`${d.get('nombre') || 'Alguien'} pide un código. Créalo en Solicitudes.`), tag: `sol-${d.id}` });
 
+// Cuentas nuevas y familias que piden añadir un hijo (al administrador)
+for (const [uid, u] of Object.entries(usuarios)) {
+  const t = u.pide?.toMillis?.();
+  if (!t || u.rechazado || t <= desde.toMillis() || t > ahora.toMillis()) continue;
+  avisos.push({ uid: ADMIN_UID, titulo: u.pendiente ? '🙋 Cuenta nueva por aprobar' : '🙋 Hijo por aprobar',
+    cuerpo: corto(u.pendiente ? `${u.nombre} ha creado una cuenta. Míralo en Solicitudes.` : `${u.nombre} quiere añadir a ${(u.hijosPide || []).join(', ')}. Míralo en Solicitudes.`), tag: `cuenta-${uid}` });
+}
+
 // 5. La tarde antes del plan: a los padres que no han dicho si su hijo va (una vez, de 18:00 a 22:00)
 if (plan && plan.fecha === mañana && hora >= 18 && hora < 22 && estado.recordatorio !== hoy) {
   const respondidos = new Set((await db.collection(`asistencia/${plan.fecha}/respuestas`).get()).docs.map(d => d.id));
@@ -103,7 +111,7 @@ if (plan && plan.fecha === mañana && hora >= 18 && hora < 22 && estado.recordat
     const hijos = u.hijos || [], faltan = hijos.filter((h, i) => !respondidos.has((u.hijosClaves || [])[i]));
     const nombres = faltan.map(h => (h.nombre || '').split(' ')[0]);
     const lista = nombres.length > 1 ? `${nombres.slice(0, -1).join(', ')} y ${nombres.at(-1)}` : nombres[0];
-    if (!hijos.length) avisos.push({ uid, titulo: '⏰ Mañana hay plan', cuerpo: corto(`«${plan.titulo}». Elige a tus hijos en la app y marca si van.`), tag: 'recordatorio' });
+    if (!hijos.length) avisos.push({ uid, titulo: '⏰ Mañana hay plan', cuerpo: corto(`«${plan.titulo}». Añade a tus hijos en la app para marcar si van.`), tag: 'recordatorio' });
     else if (faltan.length) avisos.push({ uid, titulo: '⏰ Mañana hay plan', cuerpo: corto(`Aún no has dicho si ${lista} ${faltan.length > 1 ? 'van' : 'va'} a «${plan.titulo}». Márcalo en la app.`), tag: 'recordatorio' });
   }
   nuevoEstado.recordatorio = hoy;

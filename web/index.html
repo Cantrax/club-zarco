@@ -324,7 +324,8 @@ nav.muchas button{font-size:9.5px;padding-left:0;padding-right:0;letter-spacing:
 .ok-txt{color:#1f9d55}
 .estado-va{padding:8px 14px;border-radius:12px;font-weight:600;background:var(--bg);color:var(--mut)}
 .estado-va.si{background:#1f9d55;color:#fff}.estado-va.no{background:#c62828;color:#fff}
-.hijo-fila select{flex:1 1 180px;min-width:0}
+.hijo-fila>b{flex:1 1 80px;min-width:0;overflow-wrap:anywhere}
+.asigna{display:grid;gap:4px;margin-top:10px;max-width:440px}.asigna label{margin:0;font-size:14px}.asigna small{margin:0 0 6px}.usuarios .dat .avisa-c{color:#b3261e;font-weight:600}
 .hijo-fila .quita{border:0;background:none;color:var(--mut);font-size:24px;width:40px;height:44px;flex:none}
 .hijo-fila .marco{flex-basis:100%;color:var(--mut);font-size:13px}
 .asis{padding-top:26px}
@@ -627,10 +628,20 @@ const claveNino = (n, a) => usuarioAlumno(n, primerApellido(a));
 // Hijos de un padre: ahora se eligen de la lista de alumnos ({ nombre, clave }); los antiguos tenían { nombre, apellido }.
 const hijoClave = h => h.clave || claveNino(h.nombre, h.apellido);
 const hijoNombre = h => h.apellido ? `${h.nombre} ${h.apellido}` : h.nombre;
+// Compara nombres sin fijarse en tildes ni mayúsculas.
+const igualNombre = (a, b) => usuarioAlumno(a, '') === usuarioAlumno(b, '');
 const claveDeNombre = nombre => { const w = String(nombre || '').trim().split(/\s+/); return claveNino(w[0], w[1]); };
 const correoOk = c => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(c);
 const COD_NO = 'Ese código no existe. Revisa que esté bien escrito.', COD_USADO = 'Ese código ya se ha usado. Pide uno nuevo a los monitores.';
 const nuevoCodigo = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), b => ALFA[b % ALFA.length]).join('');
+
+// Pasa al usuario que tiene la app abierta lo que el administrador puede cambiarle. Dice si ha cambiado algo.
+const ponAlDia = (yo, u) => {
+  const ver = x => JSON.stringify([!!x.pendiente, !!x.rechazado, (x.hijos || []).map(h => [hijoClave(h), hijoNombre(h)]), x.hijosPide || []]);
+  if (ver(yo) === ver(u)) return false;
+  for (const k of ['pendiente', 'rechazado', 'hijos', 'hijosClaves', 'hijosPide']) yo[k] = u[k];
+  return true;
+};
 
 /* ---------- Backend de prueba (en memoria) ---------- */
 function demoBackend() {
@@ -657,7 +668,9 @@ function demoBackend() {
       'padre-demo': { nombre: 'Javier López', correo: 'javier@ejemplo.com', telefono: '611 222 333', rol: 'padre', hijos: [{ nombre: 'Lucía Martín', clave: 'lucia.martin' }], hijosClaves: ['lucia.martin'] },
       'alumno-demo': { nombre: 'Lucía Martín', usuario: 'lucia.martin', clave: 'lucia.martin', rol: 'alumno' },
       'a2': { nombre: 'Hugo Sanz', usuario: 'hugo.sanz', clave: 'hugo.sanz', rol: 'alumno', bloqueado: true },
-      'a3': { nombre: 'Daniel Ortega Ruiz', usuario: 'daniel.ortega.ruiz', clave: 'daniel.ortega', rol: 'alumno' }
+      'a3': { nombre: 'Daniel Ortega Ruiz', usuario: 'daniel.ortega.ruiz', clave: 'daniel.ortega', rol: 'alumno', aprobado: ahora },
+      'p3': { nombre: 'Elena Ortega', correo: 'elena@ejemplo.com', telefono: '644 555 666', rol: 'padre', pendiente: true, hijosPide: ['Daniel Ortega', 'Nora Ortega'], pide: ahora - 50 * min, creado: ahora - 50 * min },
+      'a4': { nombre: 'Leo Vidal Mora', usuario: 'leo.vidal.mora', clave: 'leo.vidal', rol: 'alumno', pendiente: true, pide: ahora - 20 * min, creado: ahora - 20 * min }
     },
     codigos: { ZK4P7Q: { chatId: 'c1', para: 'Familia Vega', creado: ahora - 60 * min }, H7MW3K: { chatId: 'c1', para: 'Familia Ruiz', creado: ahora - 8000 * min, usadoPor: 'p2', usadoNombre: 'Ana Ruiz' } },
     codigosMonitor: { ZARCO2026: { usadoPor: 'm2', para: 'Pablo Gil' } },
@@ -698,10 +711,15 @@ function demoBackend() {
   return {
     demo: true,
     init(cb) { cbU = cb; cb(null); },
-    async entrar(email, pass, rol) { const uid = rol + '-demo'; yo = { ...(db.usuarios[uid] || {}), uid, nombre: nombres[rol], rol, admin: rol === 'monitor', chats: rol === 'padre' ? [{ id: 'c1', nombre: 'Familias 1º ESO' }] : [] }; cbU(yo); },
+    async entrar(email, pass, rol) {
+      // Las cuentas creadas en esta misma prueba entran con su correo (o su nombre, si son alumnos).
+      const suya = Object.entries(db.usuarios).find(([id, u]) => u.rol === rol && !id.endsWith('-demo') && email && (u.correo === email || u.usuario + '@' + DOMINIO_ALUMNOS === email));
+      if (suya) { yo = { chats: [], ...suya[1], uid: suya[0] }; return cbU(yo); }
+      const uid = rol + '-demo'; yo = { ...(db.usuarios[uid] || {}), uid, nombre: nombres[rol], rol, admin: rol === 'monitor', chats: rol === 'padre' ? [{ id: 'c1', nombre: 'Familias 1º ESO' }] : [] }; cbU(yo); },
     async registrar(o) {
       if (o.rol === 'monitor') { const c = db.codigosMonitor[o.codigo]; if (!c || c.usadoPor) throw { mensaje: 'Ese código de monitor no es válido o ya se ha usado. Pide uno nuevo.' }; }
-      const extra = o.rol === 'alumno' ? { usuario: o.usuario, clave: o.clave } : o.rol === 'padre' ? { correo: o.email, hijos: [], hijosClaves: [] } : { correo: o.email };
+      const extra = o.rol === 'alumno' ? { usuario: o.usuario, clave: o.clave } : o.rol === 'padre' ? { correo: o.email, hijosPide: o.hijosPide } : { correo: o.email };
+      if (o.rol !== 'monitor') Object.assign(extra, { pendiente: true, pide: Date.now(), creado: Date.now() });
       yo = { uid: o.rol + '-' + nuevoCodigo(), nombre: o.nombre, rol: o.rol, telefono: o.telefono, chats: [], ...extra };
       if (o.rol === 'monitor') db.codigosMonitor[o.codigo].usadoPor = yo.uid;
       db.usuarios[yo.uid] = { nombre: o.nombre, telefono: o.telefono, rol: o.rol, ...extra }; cbU(yo);
@@ -711,7 +729,12 @@ function demoBackend() {
     async guardarHijos(hijos) { const c = { hijos, hijosClaves: hijos.map(hijoClave) }; Object.assign(yo, c); if (db.usuarios[yo.uid]) Object.assign(db.usuarios[yo.uid], c); emit(); },
     async activarPush() { return 'demo-token'; },
     async quitarPush() {},
-    oirAlumnos: cb => oir(() => cb(Object.values(db.usuarios).filter(u => u.rol === 'alumno').map(u => ({ clave: u.clave || claveDeNombre(u.nombre), nombre: u.nombre })))),
+    async pedirHijos(hijosPide) { yo.hijosPide = hijosPide; Object.assign(db.usuarios[yo.uid], { hijosPide, pide: hijosPide.length ? Date.now() : undefined }); emit(); },
+    oirYo: cb => oir(() => { if (!yo) return; const u = db.usuarios[yo.uid]; if (!u) return cb(null); if (ponAlDia(yo, u)) cb(yo); }),
+    oirPorAprobar: cb => oir(() => cb(Object.entries(db.usuarios).map(([id, u]) => ({ id, ...u })).filter(u => u.pide && !u.rechazado))),
+    async aprobarCuenta(u, hijos) { Object.assign(db.usuarios[u.id], { pendiente: false, rechazado: undefined, pide: undefined, hijosPide: undefined, aprobado: Date.now(), ...(u.rol === 'padre' ? { hijos, hijosClaves: hijos.map(hijoClave) } : {}) }); emit(); },
+    async rechazarCuenta(id) { Object.assign(db.usuarios[id], { rechazado: true, pide: undefined }); emit(); },
+    async repasarCuenta(id) { db.usuarios[id].aprobado = Date.now(); emit(); },
     async apuntarAlumno() {},
     async ponerClave(clave) { yo.clave = clave; },
     async solicitarCodigo(o) { db.solicitudes['s' + Date.now()] = { ...o, creado: Date.now(), estado: 'pendiente' }; emit(); },
@@ -770,7 +793,7 @@ function demoBackend() {
     },
     oirPrivados: cb => oir(() => cb(Object.entries(db.privados).filter(([, c]) => yo.admin || c.monitor === yo.uid || c.persona === yo.uid)
       .map(([id, c]) => ({ id, ...c, msgs: undefined, ...ult(c) })).sort((a, b) => b.actualizado - a.actualizado))),
-    oirPersonas: cb => oir(() => cb(Object.entries(db.usuarios).filter(([, u]) => ['padre', 'alumno'].includes(u.rol)).map(([id, u]) => ({ id, ...u })))),
+    oirPersonas: cb => oir(() => cb(Object.entries(db.usuarios).filter(([, u]) => ['padre', 'alumno'].includes(u.rol) && !u.pendiente).map(([id, u]) => ({ id, ...u })))),
     async crearChat(nombre) { const id = 'c' + Date.now(); db.chats[id] = { nombre, creado: Date.now(), msgs: [] }; emit(); return { id }; },
     oirCodigos: (id, cb) => oir(() => cb(Object.entries(db.codigos).filter(([, x]) => x.chatId === id).map(([k, x]) => ({ id: k, ...x })))),
     async crearCodigos(id, nombre, n, para = '') { for (let i = 0; i < n; i++) db.codigos[nuevoCodigo()] = { chatId: id, para, creado: Date.now() + i }; emit(); },
@@ -831,7 +854,7 @@ async function firebaseBackend(cfg, adminUid) {
         yo = u; cbU(yo);
       } finally { ocupado = false; }
     },
-    async registrar({ rol, nombre, email, usuario, clave, pass, codigo, telefono }) {
+    async registrar({ rol, nombre, email, usuario, clave, pass, codigo, telefono, hijosPide }) {
       ocupado = true;
       try {
         const { user } = await A.createUserWithEmailAndPassword(auth, email, pass);
@@ -839,12 +862,13 @@ async function firebaseBackend(cfg, adminUid) {
         if (rol === 'alumno') Object.assign(doc, { usuario, clave }); else doc.correo = email;
         if (telefono) doc.telefono = telefono;
         if (rol === 'monitor') doc.codigoMonitor = codigo;
+        // Familias y alumnos quedan pendientes: no ven nada hasta que el administrador aprueba la cuenta.
+        else Object.assign(doc, { pendiente: true, pide: F.serverTimestamp() });
+        if (rol === 'padre') doc.hijosPide = hijosPide;
         // El perfil y el gasto del código de monitor van juntos: o se hacen las dos cosas o ninguna.
         const b = F.writeBatch(db);
         b.set(F.doc(db, 'usuarios', user.uid), doc);
         if (rol === 'monitor') b.update(F.doc(db, 'codigoMonitor', codigo), { usadoPor: user.uid, usado: F.serverTimestamp() });
-        // El alumno se apunta en la lista de alumnos del club, de la que sus padres lo eligen.
-        if (rol === 'alumno') b.set(F.doc(db, 'alumnos', clave), { nombre, uid: user.uid });
         // El teléfono del monitor se publica para las familias en contactosMonitores.
         if (rol === 'monitor') b.set(F.doc(db, 'contactosMonitores', user.uid), { nombre, telefono });
         try { await b.commit(); }
@@ -979,7 +1003,8 @@ async function firebaseBackend(cfg, adminUid) {
     async borrarUsuario(id) {
       const s = await F.getDoc(F.doc(db, 'usuarios', id)), u = s.data() || {}, b = F.writeBatch(db);
       b.delete(F.doc(db, 'usuarios', id));
-      if (u.rol === 'alumno') b.delete(F.doc(db, 'alumnos', u.clave || claveDeNombre(u.nombre)));
+      // Solo si en la lista está él: una cuenta rechazada puede llevar el nombre de un alumno de verdad.
+      if (u.rol === 'alumno') { const a = F.doc(db, 'alumnos', u.clave || claveDeNombre(u.nombre)); if ((await F.getDoc(a)).data()?.uid === id) b.delete(a); }
       b.delete(F.doc(db, 'contactosMonitores', id));
       // Si era monitor, sus preceptuados quedan libres para que los pueda coger otro.
       (await F.getDocs(F.query(F.collection(db, 'asignacionPrecep'), F.where('monitor', '==', id)))).forEach(d => b.delete(d.ref));
@@ -1043,11 +1068,32 @@ async function firebaseBackend(cfg, adminUid) {
       const M = await import(V + 'firebase-messaging.js'); await M.deleteToken(M.getMessaging(app)).catch(() => {});
     },
     async guardarHijos(hijos) { const c = { hijos, hijosClaves: hijos.map(hijoClave) }; Object.assign(yo, c); await alaCola(F.updateDoc(F.doc(db, 'usuarios', yo.uid), c)); },
-    oirAlumnos: cb => F.onSnapshot(F.collection(db, 'alumnos'), s => cb(s.docs.map(d => ({ clave: d.id, nombre: datos(d).nombre }))), () => cb([])),
+    // Nombres de hijos que la familia pide añadir: los asigna el administrador.
+    async pedirHijos(hijosPide) {
+      const c = hijosPide.length ? { hijosPide, pide: F.serverTimestamp() } : { hijosPide: F.deleteField(), pide: F.deleteField() };
+      yo.hijosPide = hijosPide; await alaCola(F.updateDoc(F.doc(db, 'usuarios', yo.uid), c));
+    },
+    // La propia cuenta: para enterarse al momento de que la han aprobado o de que le han puesto un hijo.
+    oirYo: cb => F.onSnapshot(F.doc(db, 'usuarios', yo.uid), s => {
+      if (!yo) return;
+      if (!s.exists()) { if (!s.metadata.fromCache) cb(null); return; }
+      if (ponAlDia(yo, s.data())) cb(yo);
+    }, () => {}),
+    // «pide» solo lo tienen las cuentas con algo por aprobar.
+    oirPorAprobar: cb => F.onSnapshot(F.query(F.collection(db, 'usuarios'), F.orderBy('pide')), s => cb(s.docs.map(d => ({ id: d.id, ...datos(d) })).filter(u => !u.rechazado)), () => cb([])),
+    async aprobarCuenta(u, hijos) {
+      const b = F.writeBatch(db), fuera = F.deleteField();
+      b.update(F.doc(db, 'usuarios', u.id), { pendiente: false, rechazado: fuera, pide: fuera, hijosPide: fuera, aprobado: F.serverTimestamp(),
+        ...(u.rol === 'padre' ? { hijos, hijosClaves: hijos.map(hijoClave) } : {}) });
+      if (u.rol === 'alumno') b.set(F.doc(db, 'alumnos', u.clave || claveDeNombre(u.nombre)), { nombre: u.nombre, uid: u.id });
+      await b.commit();
+    },
+    rechazarCuenta: id => F.updateDoc(F.doc(db, 'usuarios', id), { rechazado: true, pide: F.deleteField() }),
+    repasarCuenta: id => F.updateDoc(F.doc(db, 'usuarios', id), { aprobado: F.serverTimestamp() }),
     // Apunta a un alumno en la lista (él mismo, o un monitor a los que ya tenían cuenta).
     apuntarAlumno: (clave = yo.clave, nombre = yo.nombre, uid = yo.uid) => F.setDoc(F.doc(db, 'alumnos', clave), { nombre, uid }),
     async ponerClave(clave) { await F.updateDoc(F.doc(db, 'usuarios', yo.uid), { clave }); yo.clave = clave; },
-    oirPersonas: cb => F.onSnapshot(F.query(F.collection(db, 'usuarios'), F.where('rol', 'in', ['padre', 'alumno'])), s => cb(s.docs.map(d => ({ id: d.id, ...datos(d) }))), () => cb([])),
+    oirPersonas: cb => F.onSnapshot(F.query(F.collection(db, 'usuarios'), F.where('rol', 'in', ['padre', 'alumno'])), s => cb(s.docs.map(d => ({ id: d.id, ...datos(d) })).filter(u => !u.pendiente)), () => cb([])),
     async crearChat(nombre) {
       const ref = F.doc(F.collection(db, 'chats'));
       await F.setDoc(ref, { nombre, creador: yo.uid, creado: F.serverTimestamp(), actualizado: F.serverTimestamp(), ultimo: '' });
@@ -1154,12 +1200,13 @@ function pintar() {
   const quien = $('#yo .yo > div'); if (quien && S.yo.rol !== 'alumno') { quien.classList.add('tocable'); quien.setAttribute('role', 'button'); quien.tabIndex = 0; quien.title = 'Tu teléfono de contacto'; quien.onclick = verTelefono; quien.onkeydown = e => { if (e.key === 'Enter') verTelefono(); }; }
   $('#salir').onclick = () => B.salir();
   if (S.yo.bloqueado && !S.yo.admin) { nav.hidden = true; main.innerHTML = `<div class="vacio">${I.admin}<h2>Cuenta bloqueada</h2><p>El administrador del club ha bloqueado esta cuenta. Si crees que es un error, habla con los monitores.</p></div>`; return; }
+  if (S.yo.pendiente && !S.yo.admin) return vPendiente();
   const tabs = tabsDe(S.yo);
   if (!tabs.some(t => t[0] === S.tab)) S.tab = 'plan';
   nav.hidden = tabs.length < 2; nav.classList.toggle('muchas', tabs.length > 5);
   nav.innerHTML = tabs.map(([k, n, ic]) => `<button data-tab="${k}" class="${k === S.tab ? 'on' : ''}">${ic}${n}${k === 'solicitudes' ? '<span class="badge" id="badge" hidden></span>' : NLT[k] ? `<span class="badge" data-nlt="${NLT[k]}" aria-label="mensajes sin leer" hidden></span>` : ''}</button>`).join('');
   pintaSinLeer();
-  if (S.yo.admin) escuchar(B.oirSolicitudes(avisoAdmin));
+  if (S.yo.admin) { escuchar(B.oirSolicitudes(xs => avisoAdmin('sol', xs.filter(x => x.estado === 'pendiente')))); escuchar(B.oirPorAprobar(us => avisoAdmin('cta', us))); }
   if (S.chat) return vChat();
   ({ plan: vPlan, mensajes: vMensajes, privados: vPrivados, precep: vPrecep, chats: vChatsPadre, familias: vFamilias, solicitudes: vSolicitudes, admin: vAdmin })[S.tab]();
 }
@@ -1169,7 +1216,7 @@ const LE = { uid: null, d: null, n: {}, hecho: {}, chats: [], privados: [], offs
 const leidoDe = id => LE.d ? LE.d.chats[id] ?? LE.d.desde : null;
 const abierto = id => S.chat?.ruta[1] === id && document.visibilityState === 'visible';
 function escucharSinLeer() {
-  const uid = S.yo && S.yo.rol !== 'alumno' && (!S.yo.bloqueado || S.yo.admin) ? S.yo.uid : null;
+  const uid = S.yo && S.yo.rol !== 'alumno' && ((!S.yo.bloqueado && !S.yo.pendiente) || S.yo.admin) ? S.yo.uid : null;
   if (LE.uid === uid) return;
   LE.offs.forEach(f => f && f()); Object.assign(LE, { uid, d: null, n: {}, hecho: {}, chats: [], privados: [], offs: [] });
   if (!uid) return;
@@ -1211,20 +1258,34 @@ function marcarLeido(id, t) {
   B.marcarLeido(id, t + 1).catch(() => {});
 }
 
-// Aviso al administrador de solicitudes de código pendientes: número en la pestaña Admin, título de la pestaña del navegador y un aviso flotante.
-const vistas = new Set();
-function avisoAdmin(xs) {
-  const pend = xs.filter(x => x.estado === 'pendiente'), n = pend.length, b = $('#badge');
+// Cuenta creada y sin aprobar (o rechazada): no se ve nada del club. Al aprobarla, la app se abre sola.
+function vPendiente() {
+  nav.hidden = true;
+  const no = S.yo.rechazado, hs = S.yo.hijosPide || [];
+  main.innerHTML = no ? `<div class="vacio">${I.admin}<h2>Cuenta no aprobada</h2><p>El administrador del club no ha aprobado esta cuenta. Si crees que es un error, habla con los monitores.</p></div>`
+    : `<div class="vacio">${ilus('buzon')}<h2>Tu cuenta está pendiente</h2><p>El administrador del club tiene que aprobarla antes de que puedas ver nada. Cuando lo haga, la app se abrirá sola.</p>${hs.length ? `<p>Hijos que has puesto: <b>${esc(hs.join(', '))}</b></p>` : ''}<p>Puedes cerrar la app y volver más tarde.</p></div>`;
+  escuchar(B.oirYo(u => { if (!u) return B.salir(); if (!u.pendiente) S.tab = 'plan'; pintar(); }));
+}
+
+// Aviso al administrador de lo que tiene por revisar (cuentas nuevas y códigos de monitor): número en la pestaña Solicitudes,
+// título de la pestaña del navegador y un aviso flotante.
+const vistas = new Set(), PA = { sol: [], cta: [] };
+function avisoAdmin(parte, xs) {
+  PA[parte] = parte === 'sol' ? xs.map(x => ({ k: x.id, vista: 'codigos', t: 'Nueva solicitud de código', d: `${x.nombre} quiere ser monitor` }))
+    : xs.map(u => ({ k: `${u.id}|${(u.hijosPide || []).join()}`, vista: 'cuentas', t: u.pendiente ? 'Cuenta por aprobar' : 'Hijo por aprobar', d: u.pendiente ? `${u.nombre} ha creado una cuenta` : `${u.nombre} quiere añadir a ${(u.hijosPide || []).join(', ')}` }));
+  const pend = [...PA.cta, ...PA.sol], n = pend.length, b = $('#badge');
   if (b) { b.hidden = !n; b.textContent = n; }
+  for (const [k, p] of [['cuentas', 'cta'], ['codigos', 'sol']]) { const e = main.querySelector(`[data-sv="${k}"] span`); if (e) e.textContent = PA[p].length ? `(${PA[p].length})` : ''; }
   document.title = n ? `(${n}) Club Zarco` : 'Club Zarco';
   let t = $('#toast');
-  const nuevas = pend.filter(x => !vistas.has(x.id));
+  const nuevas = pend.filter(x => !vistas.has(x.k));
   const aqui = S.tab === 'solicitudes';
-  if (!nuevas.length || aqui) { if (aqui) pend.forEach(x => vistas.add(x.id)); if (t && (!n || aqui)) t.remove(); return; }
+  if (!nuevas.length || aqui) { if (aqui) pend.forEach(x => vistas.add(x.k)); if (t) t.remove(); return; }
   if (!t) { t = document.createElement('div'); t.id = 'toast'; t.setAttribute('role', 'status'); document.body.append(t); }
-  t.innerHTML = `<span>${I.admin}</span><p><b>${n === 1 ? 'Nueva solicitud de código' : `${n} solicitudes de código`}</b>${esc(nuevas.length === 1 ? nuevas[0].nombre + ' quiere ser monitor' : 'Hay personas esperando su código de monitor')}</p><button class="btn" id="t-ver">Ver</button><button class="t-x" id="t-x" aria-label="Cerrar aviso">×</button>`;
-  $('#t-ver').onclick = () => { S.tab = 'solicitudes'; S.filtroSol = 'pendiente'; S.chat = null; S.editando = false; t.remove(); pintar(); };
-  $('#t-x').onclick = () => { pend.forEach(x => vistas.add(x.id)); t.remove(); };
+  const una = nuevas.length === 1;
+  t.innerHTML = `<span>${I.admin}</span><p><b>${una ? nuevas[0].t : `${nuevas.length} solicitudes por revisar`}</b>${una ? esc(nuevas[0].d) : 'Hay personas esperando tu respuesta'}</p><button class="btn" id="t-ver">Ver</button><button class="t-x" id="t-x" aria-label="Cerrar aviso">×</button>`;
+  $('#t-ver').onclick = () => { S.tab = 'solicitudes'; S.solVista = nuevas[0].vista; S.filtroSol = 'pendiente'; S.filtroCta = 'aprobar'; S.chat = null; S.editando = false; t.remove(); pintar(); };
+  $('#t-x').onclick = () => { pend.forEach(x => vistas.add(x.k)); t.remove(); };
 }
 
 nav.onclick = e => { const b = e.target.closest('[data-tab]'); if (!b) return; if (S.tab !== b.dataset.tab) sonar('pestana'); S.tab = b.dataset.tab; S.chat = null; S.editando = false; pintar(); };
@@ -1279,7 +1340,10 @@ function vLogin() {
       : `${alta ? `<label for="l-nombre">Nombre y apellidos</label><input id="l-nombre" autocomplete="name" required>` : ''}
       <label for="l-email">Correo electrónico</label><input id="l-email" type="email" autocomplete="email" required>`}
       ${alta && r === 'monitor' ? `<label for="l-tel">Teléfono de contacto</label><input id="l-tel" type="tel" autocomplete="tel" inputmode="tel" maxlength="20" placeholder="600 000 000" required><p class="ayuda">Las familias podrán verlo en la app para llamarte o escribirte por WhatsApp.</p>` : ''}
-      ${alta && r === 'padre' ? `<label for="l-tel">Teléfono</label><input id="l-tel" type="tel" autocomplete="tel" inputmode="tel" maxlength="20" placeholder="600 000 000" required><p class="ayuda">Para que los monitores puedan llamarte si hace falta. Solo lo ven ellos.</p>` : ''}
+      ${alta && r === 'padre' ? `<label for="l-tel">Teléfono</label><input id="l-tel" type="tel" autocomplete="tel" inputmode="tel" maxlength="20" placeholder="600 000 000" required><p class="ayuda">Para que los monitores puedan llamarte si hace falta. Solo lo ven ellos.</p>
+      <label for="l-hijo">Nombre y apellidos de tus hijos en el club</label><div id="l-hijos"><input id="l-hijo" class="l-hijo" autocomplete="off" maxlength="80" placeholder="Ej. Lucía Martín Pérez"></div>
+      <button type="button" class="enlace" id="l-mas" style="min-height:44px">+ Añadir otro hijo</button>` : ''}
+      ${alta && r !== 'monitor' ? '<p class="ayuda">El administrador del club tiene que aprobar tu cuenta antes de que puedas usarla.</p>' : ''}
       <label for="l-pass">Contraseña</label><input id="l-pass" type="password" autocomplete="${alta ? 'new-password' : 'current-password'}" required minlength="6">
       ${alta && r === 'monitor' ? `<label for="l-cod">Código de monitor</label><input id="l-cod" autocomplete="off" required><p class="ayuda">Cada código sirve para una sola cuenta. <button type="button" class="enlace" id="l-pedir">¿No tienes código? Pídelo aquí</button></p>` : ''}
       <p class="error" id="l-err" role="alert"></p>
@@ -1291,6 +1355,10 @@ function vLogin() {
   main.querySelectorAll('[data-rol]').forEach(b => b.onclick = () => { S.rolSel = b.dataset.rol; vLogin(); ($('#l-email') || $('#l-nom'))?.focus(); });
   main.querySelectorAll('[data-modo]').forEach(b => b.onclick = () => { S.modo = b.dataset.modo; vLogin(); });
   const pd = $('#l-pedir'); if (pd) pd.onclick = () => { S.modo = 'solicitar'; S.enviada = false; vLogin(); };
+  const mas = $('#l-mas'); if (mas) mas.onclick = () => {
+    const c = $('#l-hijos'); if (c.children.length >= 8) return;
+    const i = document.createElement('input'); Object.assign(i, { className: 'l-hijo', autocomplete: 'off', maxLength: 80, placeholder: 'Nombre y apellidos' }); i.setAttribute('aria-label', 'Otro hijo'); i.style.marginTop = '8px'; c.append(i); i.focus();
+  };
   const f = $('#f-login'); if (!f) return;
   f.onsubmit = async e => {
     e.preventDefault();
@@ -1305,9 +1373,12 @@ function vLogin() {
     if (!pass) return err.textContent = 'Escribe tu contraseña.';
     if (alta && r === 'monitor' && !v('l-cod')) return err.textContent = 'Escribe el código de monitor.';
     if (alta && (r === 'padre' || r === 'monitor') && !telOk(v('l-tel'))) return err.textContent = 'Escribe un teléfono de contacto (al menos 9 cifras).';
+    const hijosPide = [...f.querySelectorAll('.l-hijo')].map(i => i.value.replace(/\s+/g, ' ').trim()).filter(Boolean);
+    if (alta && r === 'padre' && !hijosPide.length) return err.textContent = 'Escribe el nombre y los apellidos de tu hijo.';
+    if (hijosPide.some(h => !h.includes(' '))) return err.textContent = 'Pon también los apellidos de tus hijos.';
     ok.disabled = true; err.textContent = '';
     try {
-      if (alta) await B.registrar({ rol: r, nombre, email, usuario, clave: alu ? claveNino(v('l-nom'), v('l-ape')) : '', pass, codigo: v('l-cod').toUpperCase(), telefono: r === 'padre' || r === 'monitor' ? limpiaTel(v('l-tel')) : '' });
+      if (alta) await B.registrar({ rol: r, nombre, email, usuario, clave: alu ? claveNino(v('l-nom'), v('l-ape')) : '', pass, codigo: v('l-cod').toUpperCase(), telefono: r === 'padre' || r === 'monitor' ? limpiaTel(v('l-tel')) : '', hijosPide });
       else await B.entrar(email, pass, r);
     } catch (x) {
       err.textContent = alu && x?.code === 'auth/email-already-in-use' ? 'Ya hay un alumno con ese nombre y apellidos. Si eres tú, pulsa Entrar; si no, añade tu segundo apellido.'
@@ -1349,7 +1420,7 @@ function vSolicitar() {
 }
 
 // Asistencia al plan: se escucha aparte del plan para no perderla cuando el plan se vuelve a pintar.
-const AS = { fecha: null, listo: false, off: null, resp: {}, ninos: null, offN: null, offA: null, alumnos: null, nuevas: 0, filtro: '', sincro: false };
+const AS = { fecha: null, listo: false, off: null, resp: {}, ninos: null, offN: null, offA: null, pide: false, filtro: '', sincro: false };
 // ---------- Disponibilidad de monitores (solo la ven los monitores) ----------
 const DP = { fecha: null, off: null, offM: null, resp: {}, mons: null };
 function cortarDispo() { DP.off?.(); DP.offM?.(); Object.assign(DP, { fecha: null, off: null, offM: null, resp: {}, mons: null }); }
@@ -1387,7 +1458,8 @@ function asistencia(fecha) {
     const claves = mon ? null : rol === 'padre' ? (S.yo.hijosClaves || []) : [S.yo.clave || claveDeNombre(S.yo.nombre)];
     AS.off = B.oirAsistencia(fecha, claves, r => { AS.resp = r; pintaAsis(); });
   }
-  if (rol === 'padre') AS.offA = B.oirAlumnos(l => { AS.alumnos = l.sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')); pintaAsis(); });
+  // El administrador le ha puesto (o no) el hijo que pidió.
+  if (rol === 'padre') AS.offA = B.oirYo(u => { if (!u) return; const f = AS.fecha; AS.listo = false; asistencia(f); });
   if (mon) AS.offN = B.oirPersonas(us => {
     AS.ninos = mapaNinos(us); pintaAsis();
     // Los alumnos que se registraron antes de existir la lista se apuntan solos la primera vez que un monitor abre el plan.
@@ -1415,46 +1487,32 @@ function pintaAsis() {
     el.innerHTML = `<h2>¿Vienes a este plan?</h2><div class="nino"><div><b>${esc(S.yo.nombre)}</b><small>${r ? `Lo marcó ${esc(r.porNombre)}${r.porRol === 'monitor' ? ' (monitor)' : ''}` : 'Tus padres lo confirmarán desde su cuenta.'}</small></div>
       <span class="estado-va ${r ? (r.va ? 'si' : 'no') : ''}">${r ? (r.va ? 'Vas' : 'No vas') : 'Sin confirmar'}</span></div>`;
   } else if (rol === 'padre') {
-    // Cada hijo: desplegable con los alumnos del club y, al lado, Va / No va. «+» para otro hijo.
-    const hs = S.yo.hijos || [], L = AS.alumnos;
-    if (!hs.length && !AS.nuevas) AS.nuevas = 1;
-    const usadas = hs.map(hijoClave);
-    const opciones = (actual) => {
-      const lista = (L || []).filter(a => a.clave === actual || !usadas.includes(a.clave));
-      if (actual && !lista.some(a => a.clave === actual)) { const h = hs.find(x => hijoClave(x) === actual); lista.unshift({ clave: actual, nombre: hijoNombre(h) }); }
-      return `<option value="">${L === null ? 'Cargando alumnos…' : 'Elige a tu hijo'}</option>` + lista.map(a => `<option value="${esc(a.clave)}" ${a.clave === actual ? 'selected' : ''}>${esc(a.nombre)}</option>`).join('');
-    };
-    const fila = (h, i) => {
-      const k = h ? hijoClave(h) : '', n = h ? hijoNombre(h) : '';
-      return `<div class="nino hijo-fila"><select data-i="${i}" aria-label="Tu hijo">${opciones(k)}</select>
-        ${h && AS.fecha ? botonesVa(k, n, R[k]) : ''}
-        <button type="button" class="quita" data-quita="${i}" aria-label="Quitar">×</button>
-        ${h && R[k]?.pendiente ? '<small class="marco pend">⏳ Guardado en el móvil, se enviará al tener cobertura</small>' : ''}${h && R[k] && !R[k].pendiente && R[k].por !== S.yo.uid ? `<small class="marco">Lo marcó ${esc(R[k].porNombre)}${R[k].porRol === 'monitor' ? ' (monitor)' : ''}</small>` : ''}</div>`;
-    };
+    // Cada hijo y, al lado, Va / No va. Los que pide añadir los aprueba el administrador: las familias no ven la lista de alumnos.
+    const hs = S.yo.hijos || [], ps = S.yo.hijosPide || [], escrito = $('#h-nuevo')?.value || '';
     el.innerHTML = `<h2>${AS.fecha ? '¿Quién viene?' : 'Tus hijos'}</h2>
-      <p class="ayuda" style="margin:0 0 10px">${AS.fecha ? 'Elige a tu hijo y marca si va al plan.' : 'Elige a tu hijo. Cuando haya plan podrás marcar aquí si va.'}</p>
-      ${L && !L.length ? '<p class="ayuda">Todavía no hay alumnos con cuenta en la app. Cuando tu hijo cree la suya, aparecerá en la lista.</p>' : ''}
-      ${hs.map((h, i) => fila(h, i)).join('')}${Array.from({ length: AS.nuevas }, (_, j) => fila(null, hs.length + j)).join('')}
+      <p class="ayuda" style="margin:0 0 10px">${!hs.length ? (ps.length ? 'Cuando el administrador lo apruebe podrás marcar aquí si va.' : 'Añade a tu hijo para marcar si va a cada plan.') : AS.fecha ? 'Marca si va al plan.' : 'Cuando haya plan podrás marcar aquí si va.'}</p>
+      ${hs.map((h, i) => { const k = hijoClave(h), n = hijoNombre(h); return `<div class="nino hijo-fila"><b>${esc(n)}</b>
+        ${AS.fecha ? botonesVa(k, n, R[k]) : ''}
+        <button type="button" class="quita" data-quita="${i}" aria-label="Quitar a ${esc(n)}">×</button>
+        ${R[k]?.pendiente ? '<small class="marco pend">⏳ Guardado en el móvil, se enviará al tener cobertura</small>' : ''}${R[k] && !R[k].pendiente && R[k].por !== S.yo.uid ? `<small class="marco">Lo marcó ${esc(R[k].porNombre)}${R[k].porRol === 'monitor' ? ' (monitor)' : ''}</small>` : ''}</div>`; }).join('')}
+      ${ps.map((n, i) => `<div class="nino hijo-fila"><b>${esc(n)}</b><button type="button" class="quita" data-nopide="${i}" aria-label="Cancelar la petición de ${esc(n)}">×</button><small class="marco">⏳ Pendiente de que lo apruebe el administrador</small></div>`).join('')}
+      ${AS.pide ? `<form class="tt-f" id="h-f" novalidate><input id="h-nuevo" maxlength="80" autocomplete="off" placeholder="Nombre y apellidos" aria-label="Nombre y apellidos de tu hijo" value="${esc(escrito)}"><button class="btn">Pedir</button></form>` : ''}
       <p class="error" id="h-err" role="alert"></p>
-      <button type="button" class="enlace" id="h-mas">+ Añadir otro hijo</button>`;
-    const guardar = async lista => {
-      try { await B.guardarHijos(lista); const f = AS.fecha; AS.listo = false; asistencia(f); }
-      catch (x) { $('#h-err').textContent = msgErr(x); }
-    };
-    el.querySelectorAll('select[data-i]').forEach(sel => sel.onchange = () => {
-      const i = +sel.dataset.i, a = (L || []).find(x => x.clave === sel.value);
-      const lista = hs.slice();
-      if (!sel.value) { if (i < hs.length) lista.splice(i, 1); else return; }
-      else if (i < hs.length) lista[i] = { nombre: a ? a.nombre : hijoNombre(hs[i]), clave: sel.value };
-      else { lista.push({ nombre: a.nombre, clave: sel.value }); AS.nuevas = Math.max(0, AS.nuevas - 1); }
-      guardar(lista);
-    });
+      ${AS.pide ? '<p class="ayuda" style="margin:0">El administrador comprobará que es hijo tuyo.</p>' : `<button type="button" class="enlace" id="h-mas" style="min-height:44px">+ Añadir ${hs.length || ps.length ? 'otro' : 'un'} hijo</button>`}`;
+    const hacer = async p => { try { await p(); const f = AS.fecha; AS.listo = false; asistencia(f); } catch (x) { $('#h-err').textContent = msgErr(x); } };
     el.querySelectorAll('[data-quita]').forEach(b => b.onclick = () => {
       const i = +b.dataset.quita;
-      if (i >= hs.length) { AS.nuevas = Math.max(0, AS.nuevas - 1); return pintaAsis(); }
-      confirmar(`¿Quitar a ${hijoNombre(hs[i])} de tus hijos?`, 'Quitar', () => guardar(hs.filter((_, j) => j !== i)));
+      confirmar(`¿Quitar a ${hijoNombre(hs[i])} de tus hijos? Para volver a ponerlo tendrá que aprobarlo el administrador.`, 'Quitar', () => hacer(() => B.guardarHijos(hs.filter((_, j) => j !== i))));
     });
-    $('#h-mas').onclick = () => { AS.nuevas++; pintaAsis(); el.querySelector('.hijo-fila:last-of-type select')?.focus(); };
+    el.querySelectorAll('[data-nopide]').forEach(b => b.onclick = () => hacer(() => B.pedirHijos(ps.filter((_, j) => j !== +b.dataset.nopide))));
+    const hm = $('#h-mas'); if (hm) hm.onclick = () => { AS.pide = true; pintaAsis(); $('#h-nuevo').focus(); };
+    const hf = $('#h-f'); if (hf) hf.onsubmit = e => {
+      e.preventDefault(); const n = $('#h-nuevo').value.replace(/\s+/g, ' ').trim();
+      if (!n.includes(' ')) return $('#h-err').textContent = 'Escribe el nombre y los apellidos.';
+      if (hs.some(h => igualNombre(hijoNombre(h), n)) || ps.some(p => igualNombre(p, n))) return $('#h-err').textContent = 'Ya lo tienes en la lista.';
+      if (hs.length + ps.length >= 8) return $('#h-err').textContent = 'No se pueden añadir más hijos.';
+      AS.pide = false; hacer(() => B.pedirHijos([...ps, n]));
+    };
   } else {
     const m = new Map(AS.ninos || []);
     Object.entries(R).forEach(([k, r]) => { if (!m.has(k)) m.set(k, r.nombre); });
@@ -1533,7 +1591,7 @@ function verEquipos() {
 // ---------- Primeros pasos (familias) ----------
 // Tres pasos en el plan hasta que la familia los termina o la oculta. Si solo faltan los avisos, ya los pide su propia tarjeta.
 let guiaVista = null;
-const guiaPasos = () => [(S.yo.hijosClaves || []).length > 0, (S.yo.chats || []).length > 0, avisosOn()];
+const guiaPasos = () => [(S.yo.hijosClaves || []).length + (S.yo.hijosPide || []).length > 0, (S.yo.chats || []).length > 0, avisosOn()];
 function guiaHace() {
   if (S.yo?.rol !== 'padre' || lsL('zarco-guia-' + S.yo.uid) === '1') return false;
   const p = guiaPasos();
@@ -1551,7 +1609,7 @@ function pintaGuia() {
     <button class="${hechos === 3 ? 'btn ancho' : 'enlace'}" id="guia-no" style="margin-top:14px">${hechos === 3 ? 'Entendido' : 'Ocultar esta guía'}</button></section>`;
   $('#guia-no').onclick = () => { lsP('zarco-guia-' + S.yo.uid, '1'); pintaGuia(); };
   el.querySelectorAll('[data-paso]').forEach(b => b.onclick = async () => {
-    if (b.dataset.paso === '0') { const s = $('#asis select'); $('#asis')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); s?.focus({ preventScroll: true }); }
+    if (b.dataset.paso === '0') { $('#h-mas')?.click(); $('#asis')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); $('#h-nuevo')?.focus({ preventScroll: true }); }
     else if (b.dataset.paso === '1') { S.tab = 'chats'; pintar(); $('#u-cod')?.focus(); }
     else if (!AV_OK() || Notification.permission === 'denied' || (esIOS() && !instalada())) verAvisos();
     else { b.disabled = true; avisoResultado(await activarAvisos()); b.disabled = false; pintaGuia(); }
@@ -2336,11 +2394,74 @@ function confirmar(texto, boton, accion) {
 }
 
 const ESTADOS = { pendiente: 'Pendientes', atendida: 'Con código', descartada: 'Descartadas', '': 'Todas' };
+const pestanasSol = () => `<div class="filtros sub-admin" role="tablist">${[['cuentas', 'Cuentas', 'cta'], ['codigos', 'Códigos de monitor', 'sol']].map(([k, n, p]) => `<button role="tab" data-sv="${k}" aria-selected="${(S.solVista || 'cuentas') === k}" class="${(S.solVista || 'cuentas') === k ? 'on' : ''}">${n} <span>${PA[p].length ? `(${PA[p].length})` : ''}</span></button>`).join('')}</div>`;
+const montarPestanasSol = () => main.querySelectorAll('[data-sv]').forEach(b => b.onclick = () => { S.solVista = b.dataset.sv; pintar(); });
+// Cuentas de familias y alumnos: solo el administrador las aprueba o las rechaza, y es él quien pone los hijos a cada familia.
+const FILTROS_CTA = { aprobar: 'Por aprobar', rechazadas: 'Rechazadas', repasar: 'Por repasar' };
+function vCuentas() {
+  S.filtroCta ||= 'aprobar';
+  main.innerHTML = `<section class="seccion"><h1>Solicitudes</h1><p>Las familias y los alumnos no ven nada del club hasta que apruebas su cuenta.</p>${pestanasSol()}
+      <div class="filtros" id="cf">${Object.entries(FILTROS_CTA).map(([k, n]) => `<button data-f="${k}">${n} <span></span></button>`).join('')}</div><p class="ayuda" id="c-ay"></p></section><div id="c-lst"></div>`;
+  montarPestanasSol();
+  let us = [], ninos = new Map(), listo = false; const elec = {};
+  const de = { aprobar: u => (u.pendiente || (u.hijosPide || []).length) && !u.rechazado, rechazadas: u => u.rechazado, repasar: u => ['padre', 'alumno'].includes(u.rol) && !u.pendiente && !u.aprobado && !u.bloqueado };
+  // Qué niño se propone para cada nombre que ha escrito la familia: el que se llama igual o el que tiene el mismo nombre y primer apellido.
+  const elegido = (u, i) => elec[u.id + '|' + i] ?? ([...ninos].find(([, n]) => igualNombre(n, u.hijosPide[i]))?.[0] || (ninos.has(claveDeNombre(u.hijosPide[i])) ? claveDeNombre(u.hijosPide[i]) : '+'));
+  const padresDe = (k, menos) => us.filter(x => x.rol === 'padre' && x.id !== menos && !x.pendiente && (x.hijosClaves || []).includes(k)).map(x => x.nombre);
+  const pie = (u, i) => {
+    const k = elegido(u, i);
+    if (!k) return 'No se le pondrá este hijo.';
+    if (k === '+') return 'Se añade tal como lo ha escrito. Si está en la lista, elígelo mejor ahí.';
+    const p = padresDe(k, u.id); return p.length ? `También es hijo de ${esc(p.join(' y '))}.` : 'Todavía no está en ninguna otra familia.';
+  };
+  const hijosDe = u => {
+    const hs = (u.hijos || []).slice();
+    (u.hijosPide || []).forEach((n, i) => { const k = elegido(u, i); if (!k) return; const c = k === '+' ? claveDeNombre(n) : k; if (!hs.some(h => hijoClave(h) === c)) hs.push({ nombre: k === '+' ? n : ninos.get(k), clave: c }); });
+    return hs;
+  };
+  const tarjeta = u => {
+    const f = S.filtroCta, pide = u.hijosPide || [], k0 = u.clave || claveDeNombre(u.nombre);
+    const yaHay = f !== 'repasar' && u.rol === 'alumno' && us.some(x => x.id !== u.id && x.rol === 'alumno' && !x.rechazado && (x.clave || claveDeNombre(x.nombre)) === k0);
+    return `<li class="sol"><div class="dat"><b>${esc(u.nombre)}</b> <span class="est ${u.rechazado ? 'desc' : u.pendiente ? 'pend' : 'cod-l'}">${u.pendiente || f === 'repasar' ? ROLES[u.rol].n : 'Añadir hijo'}</span>
+        <small>${[u.creado && `Creada el ${new Date(u.creado).toLocaleDateString('es-ES')}`, u.correo && `<a href="mailto:${esc(u.correo)}">${esc(u.correo)}</a>`, u.telefono && `<a href="tel:${esc(u.telefono.replace(/\s/g, ''))}">${esc(u.telefono)}</a>`].filter(Boolean).join(' · ')}</small>
+        ${(u.hijos || []).length ? `<p>Hijos: ${esc(u.hijos.map(hijoNombre).join(', '))}</p>` : u.rol === 'padre' && f === 'repasar' ? '<p>No ha puesto hijos.</p>' : ''}
+        ${yaHay ? '<small class="avisa-c">Ya hay otro alumno con ese nombre y primer apellido. Compruébalo antes de aprobar.</small>' : ''}
+        ${f === 'repasar' ? '' : pide.map((n, i) => `<div class="asigna"><label for="as-${esc(u.id)}-${i}">Ha escrito: <b>${esc(n)}</b></label><select id="as-${esc(u.id)}-${i}" data-as="${esc(u.id)}" data-i="${i}"><option value="+">Añadir «${esc(n)}» (sin cuenta de alumno)</option><option value="">No ponerle este hijo</option>${[...ninos].sort((a, b) => a[1].localeCompare(b[1], 'es')).map(([k, x]) => `<option value="${esc(k)}">${esc(x)}</option>`).join('')}</select><small>${pie(u, i)}</small></div>`).join('')}</div>
+      <div class="acc envio">${f === 'repasar' ? `<button class="btn" data-ok="${esc(u.id)}">Está bien</button><button class="btn claro" data-bloq="${esc(u.id)}">Bloquear</button>`
+        : `<button class="btn" data-ap="${esc(u.id)}">Aprobar</button>${u.rechazado ? '' : `<button class="btn claro" data-re="${esc(u.id)}">Rechazar</button>`}`}${f === 'aprobar' ? '' : `<button class="btn claro peligro-txt" data-del="${esc(u.id)}" aria-label="Eliminar a ${esc(u.nombre)}">${I.borrar}</button>`}</div></li>`;
+  };
+  const pinta = () => {
+    if (!listo) return;
+    const f = S.filtroCta;
+    $('#cf').querySelectorAll('button').forEach(b => { b.classList.toggle('on', b.dataset.f === f); const n = us.filter(de[b.dataset.f]).length; b.querySelector('span').textContent = n ? `(${n})` : ''; });
+    $('#c-ay').textContent = { aprobar: 'Comprueba que conoces a la persona y que los hijos son los suyos.', rechazadas: 'No pueden ver nada. Si te equivocaste, puedes aprobarlas.', repasar: 'Cuentas de antes de que hubiera que aprobarlas. Ya funcionan: repásalas una vez y bloquea las que no conozcas.' }[f];
+    const vis = us.filter(de[f]).sort((a, b) => (b.creado || 0) - (a.creado || 0));
+    $('#c-lst').innerHTML = vis.length ? `<ul class="usuarios">${vis.map(tarjeta).join('')}</ul>`
+      : `<div class="vacio">${ilus('buzon')}<h2>${f === 'rechazadas' ? 'Nada por aquí' : 'Todo al día'}</h2><p>${{ aprobar: 'No hay cuentas por aprobar. Cuando alguien cree una te saldrá un aviso.', rechazadas: 'No has rechazado ninguna cuenta.', repasar: 'No te queda ninguna cuenta por repasar.' }[f]}</p></div>`;
+    $('#c-lst').querySelectorAll('[data-as]').forEach(s => { s.value = elegido(us.find(u => u.id === s.dataset.as), +s.dataset.i); });
+  };
+  $('#cf').onclick = e => { const b = e.target.closest('[data-f]'); if (b) { S.filtroCta = b.dataset.f; pinta(); } };
+  $('#c-lst').onchange = e => { const s = e.target.closest('[data-as]'); if (!s) return; elec[s.dataset.as + '|' + s.dataset.i] = s.value; s.parentElement.querySelector('small').innerHTML = pie(us.find(u => u.id === s.dataset.as), +s.dataset.i); };
+  $('#c-lst').onclick = e => {
+    const b = e.target.closest('[data-ap],[data-re],[data-ok],[data-bloq],[data-del]'); if (!b) return;
+    const d = b.dataset, u = us.find(x => x.id === (d.ap || d.re || d.ok || d.bloq || d.del)); if (!u) return;
+    if (d.ok) return B.repasarCuenta(u.id).catch(x => alertar(msgErr(x)));
+    if (d.bloq) return confirmar(`${u.nombre} no podrá ver nada ni escribir en ningún chat hasta que lo desbloquees en Admin.`, 'Bloquear', () => B.cambiarUsuario(u.id, { bloqueado: true }));
+    if (d.del) return confirmar(`Se eliminará el perfil de ${u.nombre}. No podrá entrar en la app.`, 'Eliminar', () => B.borrarUsuario(u.id));
+    if (d.re) return u.pendiente ? confirmar(`${u.nombre} no podrá ver nada del club. La cuenta pasará a Rechazadas, por si te equivocas.`, 'Rechazar', () => B.rechazarCuenta(u.id))
+      : confirmar(`No se le añadirá a ${u.hijosPide.join(', ')}. ${u.nombre} seguirá usando la app como hasta ahora.`, 'Rechazar', () => B.aprobarCuenta(u, u.hijos || []));
+    const hs = u.rol === 'padre' ? hijosDe(u) : [], n = hs.map(hijoNombre).join(', ');
+    confirmar(u.rol === 'alumno' ? `${u.nombre} podrá ver el plan como alumno.` : n ? `${u.nombre} podrá usar la app y marcar si va al plan: ${n}.` : `${u.nombre} podrá usar la app, pero sin ningún hijo.`, 'Aprobar', () => B.aprobarCuenta(u, hs));
+  };
+  escuchar(B.oirUsuarios(xs => { us = xs; listo = true; ninos = mapaNinos(xs.filter(u => !u.rechazado)); pinta(); }));
+}
 function vSolicitudes() {
+  if ((S.solVista || 'cuentas') === 'cuentas') return vCuentas();
   S.filtroSol ??= 'pendiente';
-  main.innerHTML = `<section class="seccion"><h1>Solicitudes</h1><p>Personas que han pedido un código de monitor. Se quedan guardadas aquí aunque las atiendas o descartes.</p>
+  main.innerHTML = `<section class="seccion"><h1>Solicitudes</h1><p>Personas que han pedido un código de monitor. Se quedan guardadas aquí aunque las atiendas o descartes.</p>${pestanasSol()}
       <div class="filtros" id="sf">${Object.entries(ESTADOS).map(([k, n]) => `<button data-f="${k}" class="${S.filtroSol === k ? 'on' : ''}">${n} <span data-n="${k}"></span></button>`).join('')}</div></section>
     <div id="sol-lst"></div>`;
+  montarPestanasSol();
   let todas = [], codigos = {};
   const sol = $('#sol-lst');
   const pinta = () => {
@@ -2419,7 +2540,8 @@ function vAdmin() {
       u.bloqueado ? 'Desbloquear' : 'Bloquear', () => B.cambiarUsuario(u.id, { bloqueado: !u.bloqueado }));
     confirmar(`Se eliminará el perfil de ${u.nombre}. No podrá entrar en la app. Sus mensajes se quedan en los chats.`, 'Eliminar', () => B.borrarUsuario(u.id));
   };
-  escuchar(B.oirUsuarios(us => { usuarios = us; pinta(); }));
+  // Las pendientes y las rechazadas están en Solicitudes.
+  escuchar(B.oirUsuarios(us => { usuarios = us.filter(u => !u.pendiente); pinta(); }));
   $('#cm-gen').onclick = () => { $('#cm-txt').value = 'MON-' + nuevoCodigo(); };
   $('#f-cm').onsubmit = async e => {
     e.preventDefault();
@@ -2477,7 +2599,7 @@ if ('serviceWorker' in navigator && isSecureContext) {
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (!recargada && navigator.serviceWorker.controller) { recargada = true; location.reload(); } });
 }
 // Comprueba si hay una versión publicada más nueva que la abierta (al abrir y al volver a la app) y, si la hay, recarga.
-const VERSION_APP = '2026-12-16-4';
+const VERSION_APP = '2026-12-16-5';
 async function mirarVersion() {
   try {
     const v = (await fetch('version.json', { cache: 'no-store' }).then(r => r.json())).v;
@@ -2508,7 +2630,7 @@ const lsP = (k, v) => { try { v ? localStorage.setItem(k, v) : localStorage.remo
 const avisosOn = () => AV_OK() && Notification.permission === 'granted' && lsL('zarco-avisos') !== 'off';
 const queAvisa = () => S.yo.rol === 'padre' ? 'cuando haya plan nuevo o cambios, cuando os escriba un monitor y el jueves si aún no habéis dicho si vuestro hijo va.'
   : S.yo.rol === 'alumno' ? 'cuando haya plan nuevo o cambios y cuando te escriba un monitor.'
-  : `cuando haya plan nuevo o cambios y cuando te contesten por privado o en tus grupos${S.yo.admin ? ', y cuando alguien pida un código de monitor' : ''}.`;
+  : `cuando haya plan nuevo o cambios y cuando te contesten por privado o en tus grupos${S.yo.admin ? ', y cuando haya una cuenta por aprobar o alguien pida un código de monitor' : ''}.`;
 async function activarAvisos() {
   if (!AV_OK()) return 'no';
   let p = Notification.permission;
