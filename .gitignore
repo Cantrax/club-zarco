@@ -6,3 +6,6 @@ node_modules/
 clave*.json
 servicio*.json
 .claude/
+# Copias de seguridad: llevan datos de menores y este repositorio es público. Nunca al repositorio.
+/copia de seguridad/
+copia club zarco*

@@ -265,6 +265,7 @@ nav button{font-size:12px}
 .resp-barra span{display:block;font-size:13px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .m.brilla{animation:brilla 1.4s}@keyframes brilla{0%,40%{box-shadow:0 0 0 4px #f5b301}100%{box-shadow:0 0 0 0 transparent}}
 .pc-tabla .aleja{color:#c62828;font-weight:600}
+.cr-fila{display:flex;gap:12px;align-items:center;min-height:48px;padding:8px 0;margin:0;border-top:1px solid var(--line);font-weight:400}.cr-fila input{width:22px;height:22px;min-height:0;flex:none;margin:0}.cr-fila b,.cr-fila small{display:block}.cr-fila small{color:var(--mut);overflow-wrap:anywhere}.cr-fila:has(:disabled){opacity:.6}
 .tarjeta-aleja{margin:0 20px 14px;padding:12px 14px;border-radius:14px;background:#fff4e5;color:#7a4a00;border:1px solid #f5c37a}.tarjeta-aleja p{margin:4px 0 0;font-size:14px}
 .dispo-yo{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px}
 .cuentas-dispo{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px;text-align:center}
@@ -750,6 +751,33 @@ function demoBackend() {
     oirMiembros: (id, cb) => oir(() => cb(Object.entries(db.miembros[id] || {}).map(([uid, m]) => ({ id: uid, ...m })))),
     async salir() { yo = null; cbU(null); },
     async recuperar() {},
+    oirCopia: cb => oir(() => cb(db.copia || 0)),
+    async apuntaCopia() { db.copia = Date.now(); emit(); },
+    async copiaActual() {
+      const r = {}, pon = (p, o) => { r[p] = JSON.parse(JSON.stringify(o)); };
+      for (const [id, u] of Object.entries(db.usuarios)) pon(`usuarios/${id}`, u);
+      if (db.plan) pon('planes/viernes', db.plan);
+      for (const [f, p] of Object.entries(db.historial)) pon(`planesHistorial/${f}`, p);
+      for (const [f, x] of Object.entries(db.asis)) for (const [k, a] of Object.entries(x)) pon(`asistencia/${f}/respuestas/${k}`, a);
+      for (const [id, c] of Object.entries(db.chats)) { conId(c.msgs); const { msgs, ...d } = c; pon(`chats/${id}`, d); msgs.forEach(({ id: m, ...x }) => pon(`chats/${id}/mensajes/${m}`, x)); }
+      for (const [id, x] of Object.entries(db.miembros)) for (const [u, m] of Object.entries(x)) pon(`chats/${id}/miembros/${u}`, m);
+      for (const [uid, p] of Object.entries(db.precep)) { pon(`preceptuacion/${uid}`, { lista: p.lista }); p.lista.forEach(a => pon(`asignacionPrecep/${a.clave}`, { monitor: uid, nombre: a.nombre })); for (const [k, n] of Object.entries(p.ninos)) pon(`preceptuacion/${uid}/meses/${k}`, { nombre: n.nombre, meses: n.meses || {} }); }
+      return r;
+    },
+    async reponer(items) {
+      for (const [p, d] of items) {
+        const [c, id, sub, k] = p.split('/');
+        if (c === 'usuarios') db.usuarios[id] = d;
+        else if (c === 'planes') db.plan = d;
+        else if (c === 'planesHistorial') db.historial[id] = d;
+        else if (c === 'asistencia') (db.asis[id] ||= {})[k] = d;
+        else if (c === 'chats' && !sub) db.chats[id] = { ...d, msgs: db.chats[id]?.msgs || [] };
+        else if (sub === 'mensajes') { const o = db.chats[id] ||= { msgs: [] }; o.msgs.push({ id: k, ...d }); o.msgs.sort((a, b) => a.creado - b.creado); }
+        else if (sub === 'miembros') (db.miembros[id] ||= {})[k] = d;
+        else if (c === 'preceptuacion') { const q = db.precep[id] ||= { lista: [], ninos: {} }; if (!sub) q.lista = d.lista; else q.ninos[k] = { ...d, notas: [] }; }
+      }
+      emit();
+    },
     oirPlan: cb => oir(() => cb(db.plan)),
     async guardarPlan(p) { db.plan = p; db.historial[p.fecha] = { fecha: p.fecha, titulo: p.titulo, lugar: p.lugar }; emit(); },
     oirPrecep: (uid, cb) => oir(() => { const p = db.precep[uid] || { lista: [], ninos: {} }; const ninos = JSON.parse(JSON.stringify(p.ninos)); if (uid !== yo.uid) Object.values(ninos).forEach(n => delete n.notas); cb({ lista: [...p.lista], ninos }); }),
@@ -890,6 +918,35 @@ async function firebaseBackend(cfg, adminUid) {
       try { await A.sendPasswordResetEmail(auth, email, { url: location.origin + '/' }); }
       catch (e) { if (e?.code !== 'auth/user-not-found') throw e; }
     },
+    // ---------- Copia de seguridad (solo el administrador) ----------
+    oirCopia: cb => F.onSnapshot(F.doc(db, 'sistema', 'copia'), s => { if (!s.metadata.fromCache || s.exists()) cb(ms(datos(s)?.fecha)); }, () => {}),
+    apuntaCopia: () => F.setDoc(F.doc(db, 'sistema', 'copia'), { fecha: F.serverTimestamp() }),
+    // Todo lo del club como { 'colección/id': datos }, leído del servidor (no de la caché). Sin privados ni notas de preceptuación.
+    // «ref» son las rutas de una copia anterior: así se miran también los grupos, planes y monitores que ya no están.
+    async copiaActual(ref = []) {
+      const r = {}, llano = x => x?.toMillis ? { __t: x.toMillis() } : Array.isArray(x) ? x.map(llano) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).map(([k, y]) => [k, llano(y)])) : x;
+      const col = async (...p) => { const s = await F.getDocsFromServer(F.collection(db, ...p)); s.docs.forEach(d => { r[d.ref.path] = llano(d.data()); }); return s.docs.map(d => d.id); };
+      const ids = c => ref.filter(p => p.startsWith(c + '/')).map(p => p.split('/')[1]);
+      const [, hist, chats] = await Promise.all([col('usuarios'), col('planesHistorial'), col('chats'), col('alumnos'), col('asignacionPrecep'), col('planes')]);
+      const mons = Object.keys(r).filter(p => p.startsWith('usuarios/') && r[p].rol === 'monitor').map(p => p.slice(9));
+      await Promise.all([
+        ...new Set([...hist, r['planes/viernes']?.fecha, ...ids('planesHistorial'), ...ids('asistencia')].filter(Boolean))].map(f => col('asistencia', f, 'respuestas')));
+      await Promise.all([...new Set([...chats, ...ids('chats')])].flatMap(id => [col('chats', id, 'mensajes'), col('chats', id, 'miembros')]));
+      await Promise.all([...new Set([...mons, ...ids('preceptuacion')])].map(async id => {
+        const d = await F.getDocFromServer(F.doc(db, 'preceptuacion', id)); if (d.exists()) r[d.ref.path] = llano(d.data());
+        await col('preceptuacion', id, 'meses');
+      }));
+      return r;
+    },
+    // Vuelve a crear documentos borrados. Las reglas solo dejan crear: si alguno existe, ese lote no se guarda.
+    async reponer(items) {
+      const vivo = x => x && typeof x === 'object' ? '__t' in x ? F.Timestamp.fromMillis(x.__t) : Array.isArray(x) ? x.map(vivo) : Object.fromEntries(Object.entries(x).map(([k, y]) => [k, vivo(y)])) : x;
+      for (let i = 0; i < items.length; i += 20) {
+        const b = F.writeBatch(db);
+        items.slice(i, i + 20).forEach(([p, d]) => b.set(F.doc(db, p), vivo(d)));
+        await b.commit();
+      }
+    },
     oirPlan: cb => F.onSnapshot(F.doc(db, 'planes', 'viernes'), s => cb(s.exists() ? s.data() : null), () => cb(null)),
     guardarPlan(p) {
       // Se guarda también una copia por fecha (planesHistorial) para las estadísticas.
@@ -999,6 +1056,7 @@ async function firebaseBackend(cfg, adminUid) {
       await F.deleteDoc(F.doc(db, 'chats', id));
     },
     oirUsuarios: cb => F.onSnapshot(F.collection(db, 'usuarios'), s => cb(s.docs.map(d => { const x = datos(d); return { id: d.id, ...x, creado: ms(x.creado) }; })), () => cb([])),
+    contactoDe: id => contactoAlDia(id),
     async cambiarUsuario(id, c) {
       await F.updateDoc(F.doc(db, 'usuarios', id), c);
       await contactoAlDia(id).catch(() => {});
@@ -1217,7 +1275,7 @@ function pintar() {
   const tabs = tabsDe(S.yo);
   if (!tabs.some(t => t[0] === S.tab)) S.tab = 'plan';
   nav.hidden = tabs.length < 2; nav.classList.toggle('muchas', tabs.length > 5);
-  nav.innerHTML = tabs.map(([k, n, ic]) => `<button data-tab="${k}" class="${k === S.tab ? 'on' : ''}">${ic}${n}${k === 'solicitudes' ? '<span class="badge" id="badge" hidden></span>' : NLT[k] ? `<span class="badge" data-nlt="${NLT[k]}" aria-label="mensajes sin leer" hidden></span>` : ''}</button>`).join('');
+  nav.innerHTML = tabs.map(([k, n, ic]) => `<button data-tab="${k}" class="${k === S.tab ? 'on' : ''}">${ic}${n}${k === 'solicitudes' ? '<span class="badge" id="badge" hidden></span>' : k === 'admin' ? '<span class="badge" id="badge-c" aria-label="Toca hacer la copia de seguridad" hidden>!</span>' : NLT[k] ? `<span class="badge" data-nlt="${NLT[k]}" aria-label="mensajes sin leer" hidden></span>` : ''}</button>`).join('');
   pintaSinLeer();
   // Si el administrador le hace coordinador (o se lo quita) con la app abierta, cambian las pestañas. En un chat o editando el plan se espera a salir.
   if (S.yo.rol === 'monitor' && !S.yo.admin) escuchar(B.oirYo(u => {
@@ -1226,6 +1284,8 @@ function pintar() {
     if (!S.chat && !S.editando) setTimeout(() => S.yo && pintar());
   }));
   if (gestiona(S.yo)) { escuchar(B.oirSolicitudes(xs => avisoAdmin('sol', xs.filter(x => x.estado === 'pendiente')))); escuchar(B.oirPorAprobar(us => avisoAdmin('cta', us))); }
+  // Más de 30 días sin copia de seguridad: un «!» en la pestaña Admin.
+  if (S.yo.admin) escuchar(B.oirCopia(f => { S.copia = f; const b = $('#badge-c'); if (b) b.hidden = !tocaCopia(); if ($('#cp-ult')) $('#cp-ult').innerHTML = txtCopia(); }));
   if (S.chat) return vChat();
   ({ plan: vPlan, mensajes: vMensajes, privados: vPrivados, precep: vPrecep, chats: vChatsPadre, familias: vFamilias, solicitudes: vSolicitudes, admin: vAdmin })[S.tab]();
 }
@@ -2129,7 +2189,7 @@ function vChat() {
       const sep = (d !== dia ? `<span class="dia">${esc(d)}</span>` : '') + (m.id && m.id === linea ? '<span class="linea-n" id="linea">Mensajes nuevos</span>' : '');
       dia = d; prev = m.autor;
       const k = colorDe(m.autor), cls = `m ${mio ? 'mio' : k} ${seguido ? 'seguido' : ''} ${ultimo ? 'cola' : ''} ${nuevo ? 'recien' : ''} ${m.menc?.[S.yo.uid] ? 'para-mi' : ''}`;
-      const burbuja = `<div class="${cls}" data-mid="${esc(m.id || '')}">${!mio && !seguido ? `<span class="de">${esc(m.nombre)} <i>· ${esc(ROLES[m.rol]?.n || '')}</i></span>` : ''}${m.resp ? `<button type="button" class="cita" data-ir="${esc(m.resp.id)}" aria-label="Ver el mensaje al que responde"><b>${esc(m.resp.autor === S.yo.uid ? 'Tú' : m.resp.nombre)}</b><span>${esc(citado(m.resp))}</span></button>` : ''}<p>${textoMsg(m)}</p>${reacHTML(m)}<time>${m.id && !m.pendiente ? `<button class="x mas" data-mas="${esc(m.id)}" aria-label="Reaccionar y más opciones">☺</button><button class="x" data-resp="${esc(m.id)}" aria-label="Responder a este mensaje">Responder</button>` : ''}${(S.yo.admin || (gestiona(S.yo) && c.ruta[0] === 'chats')) && m.id ? `<button class="x" data-borra="${esc(m.id)}" aria-label="Borrar mensaje">Borrar</button>` : ''}${m.pendiente ? '<span title="Se enviará al tener cobertura">⏳ </span>' : ''}${m.editado ? 'corregido · ' : ''}${hora(m.creado)}</time></div>`;
+      const burbuja = `<div class="${cls}" data-mid="${esc(m.id || '')}">${!mio && !seguido ? `<span class="de">${esc(m.nombre)} <i>· ${esc(ROLES[m.rol]?.n || '')}</i></span>` : ''}${m.resp ? `<button type="button" class="cita" data-ir="${esc(m.resp.id)}" aria-label="Ver el mensaje al que responde"><b>${esc(m.resp.autor === S.yo.uid ? 'Tú' : m.resp.nombre)}</b><span>${esc(citado(m.resp))}</span></button>` : ''}<p>${textoMsg(m)}</p>${reacHTML(m)}<time>${m.id && !m.pendiente ? `<button class="x mas" data-mas="${esc(m.id)}" aria-label="Reaccionar y más opciones">☺</button><button class="x" data-resp="${esc(m.id)}" aria-label="Responder a este mensaje">Responder</button>` : ''}${(S.yo.admin || (gestiona(S.yo) && c.ruta[0] === 'chats')) && m.id ? `<button class="x" data-borra="${esc(m.id)}" aria-label="Borrar mensaje">Borrar</button>` : ''}${m.restaurado ? '<span>Recuperado</span> ' : ''}${m.pendiente ? '<span title="Se enviará al tener cobertura">⏳ </span>' : ''}${m.editado ? 'corregido · ' : ''}${hora(m.creado)}</time></div>`;
       return sep + (mio ? burbuja : `<div class="fila ${seguido ? 'seguido' : ''} ${nuevo ? 'recien' : ''}"><span class="av-m ${k}" aria-hidden="true">${ultimo ? ini(m.nombre) : ''}</span>${burbuja}</div>`);
     }).join('') : `<div class="aviso">${ilus('mensajes')}<p>${c.nuevo ? `Escribe el primer mensaje a ${esc(c.titulo)}. Lo verá en su pestaña Mensajes y podrá contestarte.` : 'Aún no hay mensajes. ¡Escribe el primero!'}</p></div>`;
     if (aLinea) { const l = $('#linea'); box.scrollTop = Math.max(0, l.offsetTop - box.offsetTop - 60); }
@@ -2546,10 +2606,110 @@ function vSolicitudes() {
   escuchar(B.oirCodigosMonitor(cs => { codigos = Object.fromEntries(cs.map(c => [c.id, c])); pinta(); }));
 }
 
-const pestanasAdmin = () => `<div class="filtros sub-admin" role="tablist">${[['cuentas', 'Cuentas'], ['stats', 'Estadísticas']].map(([k, n]) => `<button role="tab" data-av="${k}" aria-selected="${(S.adminVista || 'cuentas') === k}" class="${(S.adminVista || 'cuentas') === k ? 'on' : ''}">${n}</button>`).join('')}</div>`;
-function montarPestanasAdmin() { main.querySelectorAll('[data-av]').forEach(b => b.onclick = () => { S.adminVista = b.dataset.av; limpiar(); vAdmin(); main.scrollTop = 0; }); }
+const pestanasAdmin = () => `<div class="filtros sub-admin" role="tablist">${[['cuentas', 'Cuentas'], ['stats', 'Estadísticas'], ...(S.yo.admin ? [['copia', 'Copia']] : [])].map(([k, n]) => `<button role="tab" data-av="${k}" aria-selected="${(S.adminVista || 'cuentas') === k}" class="${(S.adminVista || 'cuentas') === k ? 'on' : ''}">${n}</button>`).join('')}</div>`;
+function montarPestanasAdmin() { main.querySelectorAll('[data-av]').forEach(b => b.onclick = () => { S.adminVista = b.dataset.av; pintar(); }); }
+// ---------- Copia de seguridad (solo el administrador) ----------
+// Un archivo con las cuentas, planes, asistencias, grupos y tabla de preceptuados. Sin privados, notas ni contraseñas.
+// En el ordenador (Chrome o Edge) se elige la carpeta y el navegador la recuerda; en el móvil va a Descargas.
+const DIAS_COPIA = 30;
+const tocaCopia = () => S.copia !== undefined && Date.now() - S.copia > DIAS_COPIA * 864e5;
+const txtCopia = () => S.copia === undefined ? '' : !S.copia ? '⚠️ Todavía no has hecho ninguna copia.'
+  : `${tocaCopia() ? '⚠️ ' : ''}Última copia: <b>${new Date(S.copia).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' })}</b>${tocaCopia() ? '. Toca hacer otra.' : ''}`;
+const RUTA_COPIA = /^(usuarios|alumnos|asignacionPrecep|planes|planesHistorial|chats|preceptuacion)\/[^/]+$|^asistencia\/[^/]+\/respuestas\/[^/]+$|^chats\/[^/]+\/(mensajes|miembros)\/[^/]+$|^preceptuacion\/[^/]+\/meses\/[^/]+$/;
+// Qué hay en la copia que ya no está, agrupado en cosas que se pueden marcar: { g: grupo, t: título, d: detalle, items: [[ruta, datos]], no: motivo }.
+function loQueFalta(cop, act) {
+  const r = [], de = (o, re) => Object.entries(o).filter(([p]) => re.test(p)), falta = ([p]) => !(p in act);
+  const us = de(act, /^usuarios\//), n = (k, uno, varios) => `${k} ${k === 1 ? uno : varios}`;
+  for (const [p, u] of de(cop, /^usuarios\//).filter(falta)) {
+    const id = p.slice(9), clv = u.rol === 'alumno' ? u.clave || claveDeNombre(u.nombre) : null;
+    const otra = us.some(([, x]) => (u.correo && x.correo === u.correo) || (clv && x.rol === 'alumno' && (x.clave || claveDeNombre(x.nombre)) === clv));
+    const items = [[p, u]];
+    if (clv && !u.pendiente && !u.rechazado && !(`alumnos/${clv}` in act)) items.push([`alumnos/${clv}`, { nombre: u.nombre, uid: id }]);
+    if (u.rol === 'monitor') items.push(...de(cop, /^asignacionPrecep\//).filter(x => x[1].monitor === id && falta(x)));
+    r.push({ g: 'Cuentas', t: u.nombre, d: [u.coordinador ? 'Coordinador' : ROLES[u.rol]?.n, u.correo, (u.hijos || []).length && `Hijos: ${u.hijos.map(hijoNombre).join(', ')}`].filter(Boolean).join(' · '), items, no: otra ? 'Ya tiene otra cuenta.' : '', id });
+  }
+  for (const [p, c] of de(cop, /^chats\/[^/]+$/)) {
+    const dentro = k => new RegExp(`^${p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/${k}/`), ms = de(cop, dentro('mensajes')).filter(falta).map(([q, m]) => [q, { ...m, restaurado: true }]);
+    if (p in act) { if (ms.length) r.push({ g: 'Mensajes borrados de los grupos', t: c.nombre, d: n(ms.length, 'mensaje', 'mensajes'), items: ms }); continue; }
+    // Si el grupo conserva a alguien, los que faltan es que salieron o los sacaron: no se vuelven a meter.
+    const mb = de(act, dentro('miembros')).length ? [] : de(cop, dentro('miembros'));
+    r.push({ g: 'Grupos', t: c.nombre, d: `Con sus mensajes${ms.length ? ` (${ms.length} por recuperar)` : ''}. Hay que crear códigos nuevos.`, items: [[p, c], ...mb, ...ms] });
+  }
+  const fechas = new Set([...de(cop, /^planesHistorial\//), ...de(cop, /^asistencia\//)].filter(falta).map(([p]) => p.split('/')[1]));
+  if (cop['planes/viernes'] && !act['planes/viernes']) r.push({ g: 'Planes y asistencias', t: 'El plan del viernes', d: cop['planes/viernes'].titulo, items: [['planes/viernes', cop['planes/viernes']]] });
+  for (const f of [...fechas].sort().reverse()) {
+    const h = cop[`planesHistorial/${f}`], rs = de(cop, /^asistencia\//).filter(x => x[0].split('/')[1] === f && falta(x));
+    r.push({ g: 'Planes y asistencias', t: `${h?.titulo || 'Plan'} · ${/^\d{4}-\d\d-\d\d$/.test(f) ? deYmd(f).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' }) : f}`, d: n(rs.length, 'respuesta', 'respuestas'), items: [...(h && !(`planesHistorial/${f}` in act) ? [[`planesHistorial/${f}`, h]] : []), ...rs] });
+  }
+  for (const id of new Set(de(cop, /^preceptuacion\//).filter(falta).map(([p]) => p.split('/')[1]))) {
+    const items = de(cop, /^preceptuacion\//).filter(x => x[0].split('/')[1] === id && falta(x));
+    r.push({ g: 'Tabla de preceptuados', t: `De ${(cop[`usuarios/${id}`] || act[`usuarios/${id}`])?.nombre || 'un monitor'}`, d: 'Alumnos y meses, sin las notas', items });
+  }
+  return r;
+}
+function vCopia() {
+  const pc = 'showSaveFilePicker' in window;
+  main.innerHTML = `<section class="seccion"><h1>Copia de seguridad</h1><p>Por si se borra algo por error. Solo la puedes hacer tú.</p>${pestanasAdmin()}</section>
+    <div class="caja"><h2 style="font-size:20px;margin-bottom:4px">Guardar una copia</h2><p class="ayuda" id="cp-ult" style="margin:0 0 10px">${txtCopia()}</p>
+      <p class="ayuda" style="margin:0 0 12px">Guarda las cuentas, los planes, las asistencias, los grupos y la tabla de preceptuados. No lleva contraseñas, mensajes privados ni notas.</p>
+      <button class="btn ancho" id="cp-ok">Guardar copia</button><p class="error" id="cp-err" role="alert"></p>
+      <p class="ayuda">${pc ? 'La primera vez, elige la carpeta <b>copia de seguridad</b> del proyecto. El navegador la recordará.' : 'Irá a las descargas de este móvil. Mejor hazla desde el ordenador, con Chrome o Edge: ahí puedes elegir la carpeta.'}</p>
+      <p class="ayuda">⚠️ El archivo lleva nombres de menores y teléfonos. No lo mandes a nadie y borra los antiguos.</p></div>
+    <div class="caja"><h2 style="font-size:20px;margin-bottom:4px">Recuperar algo borrado</h2><p class="ayuda" style="margin:0 0 12px">Elige una copia y verás qué falta ahora. No se cambia nada hasta que lo marques, y lo que ya existe no se toca.</p>
+      <label class="btn claro ancho" for="cp-f" style="margin:0;display:flex;align-items:center;justify-content:center">Elegir una copia</label><input type="file" id="cp-f" accept=".json,application/json" style="position:absolute;opacity:0;width:1px;height:1px;padding:0;min-height:0">
+      <p class="error" id="cr-err" role="alert"></p></div><div id="cr"></div>`;
+  montarPestanasAdmin();
+  const ok = $('#cp-ok'), err = $('#cp-err'), er2 = $('#cr-err');
+  ok.onclick = async () => {
+    err.textContent = '';
+    const nombre = `copia club zarco ${ymd(new Date())}.json`;
+    let sitio = null;
+    // La ventana de guardar se abre antes de leer los datos: el navegador solo la deja justo después de pulsar.
+    if (pc) try { sitio = await showSaveFilePicker({ id: 'zarco-copia', suggestedName: nombre, types: [{ description: 'Copia de seguridad', accept: { 'application/json': ['.json'] } }] }); }
+      catch (e) { if (e?.name === 'AbortError') return; }
+    ok.disabled = true; ok.textContent = 'Preparando la copia…';
+    try {
+      const docs = await B.copiaActual();
+      if (!Object.keys(docs).some(p => p.startsWith('usuarios/'))) throw { mensaje: 'No se han podido leer los datos. Prueba otra vez con conexión.' };
+      const txt = JSON.stringify({ app: 'club-zarco', v: 1, fecha: Date.now(), docs });
+      if (sitio) { const w = await sitio.createWritable(); await w.write(txt); await w.close(); }
+      else { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], { type: 'application/json' })); a.download = nombre; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }
+      await B.apuntaCopia().catch(() => {});
+      if (ok.isConnected) alertar(sitio ? 'Copia guardada.' : 'Copia descargada.');
+    } catch (x) { err.textContent = x?.code === 'unavailable' ? 'Hace falta conexión a internet para hacer la copia.' : msgErr(x); }
+    ok.disabled = false; ok.textContent = 'Guardar copia';
+  };
+  $('#cp-f').onchange = async e => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    const caja = $('#cr'); er2.textContent = ''; caja.innerHTML = '<p class="ayuda" style="padding:0 20px">Comparando con lo que hay ahora…</p>';
+    let c, act;
+    try { c = JSON.parse(await f.text()); } catch {}
+    if (c?.app !== 'club-zarco' || c.v !== 1 || !c.docs || !Object.keys(c.docs).length || !Object.keys(c.docs).every(p => RUTA_COPIA.test(p))) { caja.innerHTML = ''; return er2.textContent = 'Ese archivo no es una copia de la app.'; }
+    try { act = await B.copiaActual(Object.keys(c.docs)); }
+    catch (x) { caja.innerHTML = ''; return er2.textContent = x?.code === 'unavailable' ? 'Hace falta conexión a internet.' : msgErr(x); }
+    if (!caja.isConnected) return;
+    const fs = loQueFalta(c.docs, act), cuando = new Date(c.fecha).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' });
+    if (!fs.length) { caja.innerHTML = `<div class="vacio">${ilus('buzon')}<h2>No falta nada</h2><p>Todo lo de la copia del ${cuando} sigue en la app.</p></div>`; return; }
+    caja.innerHTML = `<section class="seccion"><h2>Falta desde el ${cuando}</h2><p>Marca solo lo que se borró por error. No devuelvas a quien pidió que se quitaran sus datos.</p></section>
+      ${[...new Set(fs.map(x => x.g))].map(g => `<div class="caja"><h3 style="margin:0 0 4px;font-size:17px">${g}</h3>${fs.map((x, i) => x.g !== g ? '' : `<label class="cr-fila"><input type="checkbox" data-cr="${i}" ${x.no ? 'disabled' : ''}><span><b>${esc(x.t)}</b><small>${esc([x.d, x.no].filter(Boolean).join(' · '))}</small></span></label>`).join('')}</div>`).join('')}
+      <div style="padding:0 20px 24px"><button class="btn ancho" id="cr-ok" disabled>Recuperar lo marcado</button></div>`;
+    const sel = () => [...caja.querySelectorAll('[data-cr]:checked')].map(b => fs[b.dataset.cr]);
+    caja.onchange = () => { const k = sel().length; $('#cr-ok').disabled = !k; $('#cr-ok').textContent = k ? `Recuperar lo marcado (${k})` : 'Recuperar lo marcado'; };
+    $('#cr-ok').onclick = () => {
+      const xs = sel();
+      confirmar(`Volverá a la app: ${xs.slice(0, 6).map(x => x.t).join(', ')}${xs.length > 6 ? ` y ${xs.length - 6} más` : ''}.`, 'Recuperar', async () => {
+        await B.reponer([...new Map(xs.flatMap(x => x.items)).entries()]);
+        // Los teléfonos de los monitores que vuelven se publican otra vez para las familias.
+        for (const x of xs) if (x.id) await B.contactoDe?.(x.id).catch(() => {});
+        if (caja.isConnected) { caja.innerHTML = ''; main.scrollTop = 0; alertar('Recuperado.'); }
+      });
+    };
+  };
+}
+
 function vAdmin() {
   if (S.adminVista === 'stats') return vEstadisticas();
+  if (S.adminVista === 'copia' && S.yo.admin) return vCopia();
   S.filtro ||= { q: '', rol: '' };
   main.innerHTML = `<section class="seccion"><h1>Administración</h1><p>${S.yo.admin ? 'Control total del club: cuentas, roles, bloqueos, coordinadores y códigos de monitor.' : 'Como coordinador llevas las cuentas, los bloqueos y los códigos de monitor. La cuenta del administrador y las de otros coordinadores solo las cambia el administrador.'}</p>${pestanasAdmin()}</section>
     <section class="seccion" style="padding-top:6px"><h2>Personas</h2></section>
@@ -2654,7 +2814,7 @@ if ('serviceWorker' in navigator && isSecureContext) {
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (!recargada && navigator.serviceWorker.controller) { recargada = true; location.reload(); } });
 }
 // Comprueba si hay una versión publicada más nueva que la abierta (al abrir y al volver a la app) y, si la hay, recarga.
-const VERSION_APP = '2026-12-17-3';
+const VERSION_APP = '2026-12-17-4';
 async function mirarVersion() {
   try {
     const v = (await fetch('version.json', { cache: 'no-store' }).then(r => r.json())).v;

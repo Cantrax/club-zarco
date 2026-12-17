@@ -52,6 +52,8 @@ service cloud.firestore {
         && nuevo().editado == request.time;
     }
 
+    // Copia de seguridad: el administrador puede volver a crear lo que se haya borrado (allow create… esAdmin()), nunca cambiar lo que existe.
+    // Los mensajes que repone llevan «restaurado: true», así no se puede hacer pasar un mensaje por nuevo.
     // Cada usuario lee y escribe su propio perfil; el administrador, todos, y los coordinadores, los que no son suyos ni de otro coordinador.
     // Para ser monitor hace falta un código de un solo uso de la colección codigoMonitor, que se gasta en la misma operación.
     // Los padres tienen que dar un teléfono y al menos un hijo (hijos: nombres; hijosClaves: "nombre.apellido" de cada uno).
@@ -61,6 +63,7 @@ service cloud.firestore {
       allow get: if dentro() && (request.auth.uid == uid || esMonitor());
       allow list: if esMonitor();
       allow delete: if dentro() && (request.auth.uid == uid || puedeTocar(uid));
+      allow create: if esAdmin() && request.auth.uid != uid && nuevo().rol in ['monitor', 'padre', 'alumno'] && nuevo().nombre is string;
       allow create: if dentro() && request.auth.uid == uid
         && nuevo().keys().hasOnly(['rol', 'nombre', 'correo', 'usuario', 'clave', 'telefono', 'hijosPide', 'chats', 'creado', 'codigoMonitor', 'pendiente', 'pide'])
         && (!('telefono' in nuevo()) || (nuevo().telefono is string && nuevo().telefono.size() <= 20))
@@ -115,15 +118,19 @@ service cloud.firestore {
     }
     // Estado del programa de avisos: nadie desde la app.
     match /sistema/{doc} { allow read, write: if false; }
+    // Cuándo se hizo la última copia de seguridad (solo la fecha).
+    match /sistema/copia { allow read, write: if esAdmin(); }
 
     // Preceptuados: cada monitor solo ve y cambia los suyos. El administrador y los coordinadores solo pueden mirar la lista y los meses de todos, nunca las notas ni cambiar nada.
     match /preceptuacion/{uid} {
       function suyo() { return esMonitor() && request.auth.uid == uid; }
       allow read: if suyo() || gestiona();
+      allow create: if esAdmin() && nuevo().keys().hasOnly(['lista', 'actualizado']) && nuevo().lista is list;
       allow create, update: if suyo() && nuevo().keys().hasOnly(['lista', 'actualizado']) && nuevo().lista is list && nuevo().lista.size() <= 200;
       match /meses/{clave} {
         allow read: if suyo() || gestiona();
         allow delete: if suyo();
+        allow create: if esAdmin() && nuevo().keys().hasOnly(['nombre', 'meses']) && nuevo().meses is map;
         allow create, update: if suyo() && nuevo().keys().hasOnly(['nombre', 'meses']) && nuevo().meses is map;
       }
       // Las notas: solo las lee, las escribe y las borra su monitor.
@@ -139,6 +146,7 @@ service cloud.firestore {
     // las notas y los meses siguen en preceptuacion/{uid}, donde las notas solo las ve su monitor.
     match /asignacionPrecep/{clave} {
       allow read: if esMonitor();
+      allow create: if esAdmin() && nuevo().keys().hasOnly(['monitor', 'monitorNombre', 'nombre']) && nuevo().monitor is string;
       allow create: if esMonitor() && nuevo().monitor == request.auth.uid
         && nuevo().keys().hasOnly(['monitor', 'monitorNombre', 'nombre']) && nuevo().nombre is string && nuevo().nombre.size() <= 80;
       allow update: if esMonitor() && resource.data.monitor == request.auth.uid && nuevo().monitor == request.auth.uid
@@ -227,6 +235,7 @@ service cloud.firestore {
       function esEl() { return dentro() && activo() && yo().get('clave', '') == clave; }
       allow get: if esMonitor() || esPadreDe() || esEl();
       allow list: if esMonitor();
+      allow create: if esAdmin() && nuevo().keys().hasOnly(['nombre', 'va', 'por', 'porNombre', 'porRol', 'actualizado']) && nuevo().va is bool;
       allow write: if (esMonitor() || esPadreDe())
         && nuevo().keys().hasOnly(['nombre', 'va', 'por', 'porNombre', 'porRol', 'actualizado'])
         && nuevo().va is bool && nuevo().por == request.auth.uid && nuevo().porRol == miRol()
@@ -295,6 +304,7 @@ service cloud.firestore {
     match /chats/{chat} {
       function miembro() { return dentro() && activo() && exists(/databases/$(database)/documents/chats/$(chat)/miembros/$(request.auth.uid)); }
       allow read: if esMonitor() || miembro();
+      allow create: if esAdmin() && nuevo().nombre is string;
       allow create: if esMonitor() && nuevo().creador == request.auth.uid;
       allow update: if esMonitor()
         || (miembro() && nuevo().diff(resource.data).affectedKeys().hasOnly(['ultimo', 'actualizado']));
@@ -302,6 +312,7 @@ service cloud.firestore {
 
       match /miembros/{uid} {
         allow read: if esMonitor() || (dentro() && request.auth.uid == uid);
+        allow create: if esAdmin() && nuevo().nombre is string;
         // Para entrar hay que dar un código de este chat sin usar, y gastarlo a la vez.
         allow create: if dentro() && request.auth.uid == uid && miRol() == 'padre' && activo()
           && nuevo().keys().hasOnly(['codigo', 'nombre', 'telefono', 'creado'])
@@ -315,6 +326,7 @@ service cloud.firestore {
       }
       match /mensajes/{m} {
         allow read: if esMonitor() || miembro();
+        allow create: if esAdmin() && nuevo().get('restaurado', false) == true && nuevo().autor is string && nuevo().texto is string && nuevo().texto.size() <= 1000;
         allow create: if (esMonitor() || miembro()) && mensajeValido();
         allow update: if (esMonitor() || miembro()) && (reaccionValida() || correccionValida());
         allow delete: if ((esMonitor() || miembro()) && mioYReciente()) || gestiona();

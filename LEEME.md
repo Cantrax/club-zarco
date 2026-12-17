@@ -24,6 +24,16 @@ Hay una sola cuenta de administrador, la del dueño de la app. Entra con el perf
 Su identificador está en dos sitios que tienen que coincidir: `esAdmin()` en `web/firestore.rules` y `adminUid` en `web/config.js`.
 Eliminar un perfil no borra la cuenta de acceso: para borrarla del todo, consola de Firebase → Authentication.
 
+### Copia de seguridad
+
+Admin → **Copia** (solo el administrador, no los coordinadores). Sin nada automático ni de pago.
+- **Guardar copia:** un archivo `copia club zarco AAAA-MM-DD.json` con cuentas, planes, asistencias, grupos (con mensajes y miembros) y tabla de preceptuados. **No lleva** contraseñas, privados ni notas, ni tampoco objetos perdidos, equipos, disponibilidad o códigos.
+- Hazla desde el ordenador con Chrome o Edge y guárdala en la carpeta **`copia de seguridad`** del proyecto. La primera vez hay que elegirla. En el móvil va a Descargas.
+- **Esa carpeta no se sube nunca a GitHub** (está en `.gitignore`), porque el repositorio es público y el archivo lleva datos de menores. Por eso la copia está solo en este ordenador.
+- **Recuperar:** se elige un archivo, la app enseña qué falta ahora y se marca lo que se quiere devolver. Solo crea lo que falta; nunca cambia lo que existe. Los mensajes vuelven con la marca «Recuperado».
+- Una cuenta recuperada entra con su contraseña de siempre, salvo que se haya borrado también en Firebase → Authentication.
+- A los 30 días sin copia sale un «!» en la pestaña Admin (`DIAS_COPIA` en index.html). La fecha está en `sistema/copia`.
+
 ### Coordinadores
 
 Son monitores con casi todos los permisos del administrador. **Solo el administrador los nombra o los quita**: Admin → Personas → «Hacer coordinador» en la cuenta de un monitor.
