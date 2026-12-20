@@ -13,4 +13,4 @@ export const firebaseConfig = {
 export const adminUid = "kJvLaC0dsSfgyCa27Hy0o5ID8zK2";
 
 // Avisos rápidos: dirección del servicio de Cloudflare (servidor/cloudflare/worker.js). Vacía: los avisos salen cada 15 minutos.
-export const avisosUrl = "";
+export const avisosUrl = "https://avisos-zarco.clubzarco.workers.dev/";
