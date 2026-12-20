@@ -68,7 +68,10 @@ Cómo funciona: cada móvil guarda su «dirección de avisos» en `push/{uid}`. 
 Con esto los avisos salen en cuanto pasa algo, sin esperar a la revisión de cada 15 minutos, que sigue como respaldo.
 Cuando se guarda un plan, se manda un mensaje, se crea una cuenta de familia o se pide añadir un hijo, la app llama a un servicio de Cloudflare (`servidor/cloudflare/worker.js`) y este arranca el programa de GitHub. Las solicitudes de código de monitor y las cuentas de alumnos siguen saliendo en la revisión de cada 15 minutos.
 
-**Está apagado mientras `avisosUrl` esté vacío en `web/config.js`.** Para encenderlo:
+**Está encendido:** `avisosUrl` en `web/config.js` apunta a `https://avisos-zarco.clubzarco.workers.dev/` (cuenta de Cloudflare del administrador). Dejándolo vacío se apaga.
+Ojo: en España algunas compañías bloquean direcciones de Cloudflare durante los partidos de fútbol. Mientras dure el bloqueo, quien use esas compañías no arranca los avisos rápidos y le salen en la revisión periódica.
+
+Para montarlo de nuevo:
 1. **Clave de GitHub:** Settings (de tu cuenta) → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token. «Only select repositories»: solo `club-zarco`. Permisos: **Actions: Read and write**, nada más.
 2. **Cloudflare** (gratis, sin tarjeta): Workers & Pages → crear un Worker «Hello World» → Edit code → borrar lo que haya, pegar `worker.js` → Deploy.
 3. En ese Worker: Settings → Variables and Secrets → Add → tipo **Secret**, nombre `GITHUB_TOKEN`, valor: la clave. Deploy.
