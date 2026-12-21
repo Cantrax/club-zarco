@@ -110,14 +110,14 @@ for (const d of (await db.collection('chats').where('actualizado', '>', desde).g
 
 // 4. Solicitudes de código de monitor (al administrador y a los coordinadores)
 for (const d of (await enRango(db.collection('solicitudesMonitor'), 'creado').get()).docs)
-  for (const g of await gestores()) avisos.push({ uid: g, titulo: '🙋 Nueva solicitud de código de monitor', cuerpo: corto(`${d.get('nombre') || 'Alguien'} pide un código. Créalo en Solicitudes.`), tag: `sol-${d.id}` });
+  for (const g of await gestores()) avisos.push({ uid: g, titulo: '🙋 Nueva solicitud de código de monitor', cuerpo: corto(`${d.get('nombre') || 'Alguien'} pide un código. Créalo en Gestión.`), tag: `sol-${d.id}` });
 
 // Cuentas nuevas y familias que piden añadir un hijo (al administrador y a los coordinadores)
 for (const d of (await enRango(db.collection('usuarios'), 'pide').get()).docs) {
   const uid = d.id, u = d.data();
   if (u.rechazado) continue;
   for (const g of await gestores()) avisos.push({ uid: g, titulo: u.pendiente ? '🙋 Cuenta nueva por aprobar' : '🙋 Hijo por aprobar',
-    cuerpo: corto(u.pendiente ? `${u.nombre} ha creado una cuenta. Míralo en Solicitudes.` : `${u.nombre} quiere añadir a ${(u.hijosPide || []).join(', ')}. Míralo en Solicitudes.`), tag: `cuenta-${uid}` });
+    cuerpo: corto(u.pendiente ? `${u.nombre} ha creado una cuenta. Míralo en Gestión.` : `${u.nombre} quiere añadir a ${(u.hijosPide || []).join(', ')}. Míralo en Gestión.`), tag: `cuenta-${uid}` });
 }
 
 // 5. La tarde antes del plan: a los padres que no han dicho si su hijo va (una vez, de 18:00 a 22:00)

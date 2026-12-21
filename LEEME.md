@@ -8,7 +8,7 @@ App del club: el plan de cada viernes y los chats con familias y alumnos.
   - Por dentro, a cada alumno se le da un correo interno que no existe hecho con su nombre (Lucía Martín Pérez → `lucia.martin.perez@alumnos.clubzarco.app`). Es lo que verás en Authentication.
   - Dos alumnos no pueden tener el mismo nombre y apellidos: al segundo la app le pide añadir su segundo apellido.
   - Familias y monitores que olvidan la contraseña: «He olvidado mi contraseña», debajo de Entrar. Firebase les manda un correo con un enlace para poner otra (a veces llega a spam). El texto del correo se cambia en la consola de Firebase → Authentication → Plantillas.
-  - Si un alumno olvida la contraseña no hay correo para recuperarla: borra su cuenta en Authentication (y su perfil en Admin) para que la cree de nuevo.
+  - Si un alumno olvida la contraseña no hay correo para recuperarla: borra su cuenta en Authentication (y su perfil en Gestión → Personas) para que la cree de nuevo.
 - **Alumno**: el plan del viernes y **Mensajes**, los privados que le escriben los monitores (puede contestar, pero no empezar una conversación).
 - **Padre o madre**: el plan, sus **Grupos** (chats de familias en los que entra con un código de 6 caracteres, de un solo uso) y **Mensajes** privados de los monitores.
 - **Monitor**: el plan (crearlo y editarlo), **Grupos** (crear chats de familias y sus códigos) y **Privados**: escribir por privado a cualquier familia o alumno. Cada privado lo ven solo ese monitor, esa persona y el administrador.
@@ -26,17 +26,23 @@ Eliminar un perfil no borra la cuenta de acceso: para borrarla del todo, consola
 
 ### Copia de seguridad
 
-Admin → **Copia** (solo el administrador, no los coordinadores). Sin nada automático ni de pago.
+Gestión → **Copia** (solo el administrador, no los coordinadores). Sin nada automático ni de pago.
 - **Guardar copia:** un archivo `copia club zarco AAAA-MM-DD.json` con cuentas, planes, asistencias, grupos (con mensajes y miembros) y tabla de preceptuados. **No lleva** contraseñas, privados ni notas, ni tampoco objetos perdidos, equipos, disponibilidad o códigos.
 - Hazla desde el ordenador con Chrome o Edge y guárdala en la carpeta **`copia de seguridad`** del proyecto. La primera vez hay que elegirla. En el móvil va a Descargas.
 - **Esa carpeta no se sube nunca a GitHub** (está en `.gitignore`), porque el repositorio es público y el archivo lleva datos de menores. Por eso la copia está solo en este ordenador.
 - **Recuperar:** se elige un archivo, la app enseña qué falta ahora y se marca lo que se quiere devolver. Solo crea lo que falta; nunca cambia lo que existe. Los mensajes vuelven con la marca «Recuperado».
 - Una cuenta recuperada entra con su contraseña de siempre, salvo que se haya borrado también en Firebase → Authentication.
-- A los 30 días sin copia sale un «!» en la pestaña Admin (`DIAS_COPIA` en index.html). La fecha está en `sistema/copia`.
+- A los 30 días sin copia sale un «!» en la pestaña Gestión, si no hay nada por revisar (`DIAS_COPIA` en index.html). La fecha está en `sistema/copia`.
+
+### Gestión y consejos de la primera vez
+
+- El administrador y los coordinadores tienen una sola pestaña, **Gestión**, con: Por aprobar, Códigos de monitor, Personas, Estadísticas y Copia (esta solo el administrador). Lleva el número de lo que hay por revisar. Está en `vGestion()` y `GV()`.
+- La primera vez que un monitor entra en Plan, Grupos, Privados, Preceptuados o Gestión le sale un consejo abajo con «Entendido» (`PISTAS` en index.html). Se guarda en cada móvil; desde la campana se pueden volver a ver.
+- Para formar a monitores nuevos: `documentos/4 - Guía para monitores.pdf`.
 
 ### Coordinadores
 
-Son monitores con casi todos los permisos del administrador. **Solo el administrador los nombra o los quita**: Admin → Personas → «Hacer coordinador» en la cuenta de un monitor.
+Son monitores con casi todos los permisos del administrador. **Solo el administrador los nombra o los quita**: Gestión → Personas → «Hacer coordinador» en la cuenta de un monitor.
 - **Pueden:** aprobar y rechazar cuentas e hijos, crear códigos de monitor, bloquear, eliminar y cambiar el tipo de las cuentas de monitores, familias y alumnos, ver las estadísticas y la tabla de preceptuados de otros (sin notas), y borrar grupos y mensajes de los grupos. Les llegan los mismos avisos que al administrador.
 - **No pueden:** leer los privados de otros monitores, nombrar coordinadores, ni tocar la cuenta del administrador o de otro coordinador.
 
@@ -104,7 +110,7 @@ Cada alumno solo puede ser preceptuado de **un monitor**. Al elegir alumnos, los
 
 ## Estadísticas (administrador)
 
-Admin → pestaña **Estadísticas**. Salen de lo que confirman las familias (Va / No va), no de quién va de verdad:
+Gestión → **Estadísticas**. Salen de lo que confirman las familias (Va / No va), no de quién va de verdad:
 - Número de planes, niños de media por plan, % de respuestas y niños en el club.
 - Barra por plan (van / no van) y los 3 planes con más gente.
 - Lista de niños con cuántas veces van, no van o no responden. «Falta a menudo»: en los 4 últimos planes no ha ido a 3 o más (filtro para verlos).
@@ -134,7 +140,7 @@ La app guarda en el móvil lo último que vio (caché de Firestore) y abre aunqu
 Cualquiera puede crearse la cuenta, pero **no ve nada hasta que el administrador o un coordinador la aprueba** (lo impiden también las reglas de Firebase). Solo ellos pueden aprobar o rechazar.
 
 1. La familia escribe al registrarse el nombre de sus hijos. Le sale «Tu cuenta está pendiente»; cuando se aprueba, la app se abre sola.
-2. Al administrador le sale un aviso en la app (y en el móvil, si tiene los avisos activados) y un número en **Solicitudes → Cuentas**.
+2. Al administrador le sale un aviso en la app (y en el móvil, si tiene los avisos activados) y un número en **Gestión → Por aprobar**.
 3. En cada nombre de hijo elige qué alumno es, lo añade tal cual si no tiene cuenta, o no se lo pone. Después **Aprobar** o **Rechazar**.
 
 - Una familia puede quitarse hijos, pero para añadir otro tiene que pedirlo («+ Añadir otro hijo») y lo aprueba también el administrador. Las familias ya no ven la lista de alumnos.
@@ -150,7 +156,7 @@ Para crear una cuenta de monitor hace falta un **código de un solo uso** (colec
 2. Al administrador le sale un aviso arriba en la app (en cualquier pestaña) y un número rojo en la pestaña **Admin**, donde está la solicitud.
 3. En Admin pulsas **Crear código** y luego **Enviar por correo** o **WhatsApp**, que abren el mensaje ya escrito con el código.
 
-También puedes crear códigos a mano en Admin → Códigos de monitor.
+También puedes crear códigos a mano en Gestión → Personas, abajo («Códigos de monitor»).
 
 ## Asistencia al plan
 

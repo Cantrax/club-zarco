@@ -242,6 +242,9 @@ a.btn{text-decoration:none}
 #toast>span svg{width:22px;height:22px}
 #toast p{margin:0;flex:1;font-size:14px;line-height:1.35}#toast p b{display:block;font-size:15px}
 #toast .btn{min-height:40px;padding:8px 16px}
+#pista{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(74px + env(safe-area-inset-bottom));width:min(528px,calc(100% - 24px));display:flex;align-items:flex-end;gap:12px;background:#0e1a23;color:#fff;border-radius:16px;padding:14px;box-shadow:0 12px 40px rgba(0,30,50,.35);z-index:5;animation:sube .32s cubic-bezier(.2,.8,.2,1.1)}
+#pista p{margin:0;flex:1;font-size:14px;line-height:1.4}#pista p b{display:block;font-size:15px;margin-bottom:2px}
+#pista .btn{min-height:40px;padding:8px 14px;flex:none}
 .t-x{border:0;background:none;color:#fff;opacity:.7;font-size:24px;width:40px;height:40px;flex:none}
 .est{display:inline-block;font-size:12px;font-weight:600;border-radius:999px;padding:2px 9px;margin-left:4px;vertical-align:2px}
 .est.pend{background:var(--sun);color:#3a2e00}.est.ok{background:#1f9d55;color:#fff}.est.cod-l{background:var(--blue);color:#fff}.est.desc{background:var(--soft);color:var(--mut)}
@@ -558,7 +561,7 @@ const NLT = { chats: 'chats', familias: 'chats', mensajes: 'privados', privados:
 // menos leer los privados de otros y tocar la cuenta del administrador o de otro coordinador. Lo impiden también las reglas.
 const gestiona = u => !!u && (u.admin || (u.rol === 'monitor' && u.coordinador === true));
 const cargo = u => u.admin ? 'Administrador' : gestiona(u) ? 'Coordinador' : ROLES[u.rol].n;
-const tabsDe = u => gestiona(u) ? [...TABS.monitor, ['solicitudes', 'Solicitudes', I.buzon], ['admin', 'Admin', I.admin]] : TABS[u.rol];
+const tabsDe = u => gestiona(u) ? [...TABS.monitor, ['gestion', 'Gestión', I.admin]] : TABS[u.rol];
 const ERR = {
   'auth/invalid-credential': 'El correo o la contraseña no son correctos.', 'auth/wrong-password': 'La contraseña no es correcta.',
   'auth/user-not-found': 'No hay ninguna cuenta con ese correo.', 'auth/email-already-in-use': 'Ya hay una cuenta con ese correo. Entra en vez de crearla.',
@@ -1283,7 +1286,7 @@ function pintar() {
   const tabs = tabsDe(S.yo);
   if (!tabs.some(t => t[0] === S.tab)) S.tab = 'plan';
   nav.hidden = tabs.length < 2; nav.classList.toggle('muchas', tabs.length > 5);
-  nav.innerHTML = tabs.map(([k, n, ic]) => `<button data-tab="${k}" class="${k === S.tab ? 'on' : ''}">${ic}${n}${k === 'solicitudes' ? '<span class="badge" id="badge" hidden></span>' : k === 'admin' ? '<span class="badge" id="badge-c" aria-label="Toca hacer la copia de seguridad" hidden>!</span>' : NLT[k] ? `<span class="badge" data-nlt="${NLT[k]}" aria-label="mensajes sin leer" hidden></span>` : ''}</button>`).join('');
+  nav.innerHTML = tabs.map(([k, n, ic]) => `<button data-tab="${k}" class="${k === S.tab ? 'on' : ''}">${ic}${n}${k === 'gestion' ? '<span class="badge" id="badge" aria-label="por revisar" hidden></span><span class="badge" id="badge-c" aria-label="Toca hacer la copia de seguridad" hidden>!</span>' : NLT[k] ? `<span class="badge" data-nlt="${NLT[k]}" aria-label="mensajes sin leer" hidden></span>` : ''}</button>`).join('');
   pintaSinLeer();
   // Si el administrador le hace coordinador (o se lo quita) con la app abierta, cambian las pestañas. En un chat o editando el plan se espera a salir.
   if (S.yo.rol === 'monitor' && !S.yo.admin) escuchar(B.oirYo(u => {
@@ -1293,9 +1296,10 @@ function pintar() {
   }));
   if (gestiona(S.yo)) { escuchar(B.oirSolicitudes(xs => avisoAdmin('sol', xs.filter(x => x.estado === 'pendiente')))); escuchar(B.oirPorAprobar(us => avisoAdmin('cta', us))); }
   // Más de 30 días sin copia de seguridad: un «!» en la pestaña Admin.
-  if (S.yo.admin) escuchar(B.oirCopia(f => { S.copia = f; const b = $('#badge-c'); if (b) b.hidden = !tocaCopia(); if ($('#cp-ult')) $('#cp-ult').innerHTML = txtCopia(); }));
+  if (S.yo.admin) escuchar(B.oirCopia(f => { S.copia = f; pintaBadgeC(); if ($('#cp-ult')) $('#cp-ult').innerHTML = txtCopia(); }));
+  pista();
   if (S.chat) return vChat();
-  ({ plan: vPlan, mensajes: vMensajes, privados: vPrivados, precep: vPrecep, chats: vChatsPadre, familias: vFamilias, solicitudes: vSolicitudes, admin: vAdmin })[S.tab]();
+  ({ plan: vPlan, mensajes: vMensajes, privados: vPrivados, precep: vPrecep, chats: vChatsPadre, familias: vFamilias, gestion: vGestion })[S.tab]();
 }
 // ---------- Mensajes sin leer ----------
 // Se escucha mientras dura la sesión (no por pantalla): pone el número en las pestañas y en cada chat.
@@ -1354,25 +1358,46 @@ function vPendiente() {
   escuchar(B.oirYo(u => { if (!u) return B.salir(); if (!u.pendiente) S.tab = 'plan'; pintar(); }));
 }
 
-// Aviso al administrador de lo que tiene por revisar (cuentas nuevas y códigos de monitor): número en la pestaña Solicitudes,
+// Aviso al administrador de lo que tiene por revisar (cuentas nuevas y códigos de monitor): número en la pestaña Gestión,
 // título de la pestaña del navegador y un aviso flotante.
 const vistas = new Set(), PA = { sol: [], cta: [] };
 function avisoAdmin(parte, xs) {
   PA[parte] = parte === 'sol' ? xs.map(x => ({ k: x.id, vista: 'codigos', t: 'Nueva solicitud de código', d: `${x.nombre} quiere ser monitor` }))
     : xs.map(u => ({ k: `${u.id}|${(u.hijosPide || []).join()}`, vista: 'cuentas', t: u.pendiente ? 'Cuenta por aprobar' : 'Hijo por aprobar', d: u.pendiente ? `${u.nombre} ha creado una cuenta` : `${u.nombre} quiere añadir a ${(u.hijosPide || []).join(', ')}` }));
   const pend = [...PA.cta, ...PA.sol], n = pend.length, b = $('#badge');
-  if (b) { b.hidden = !n; b.textContent = n; }
-  for (const [k, p] of [['cuentas', 'cta'], ['codigos', 'sol']]) { const e = main.querySelector(`[data-sv="${k}"] span`); if (e) e.textContent = PA[p].length ? `(${PA[p].length})` : ''; }
+  if (b) { b.hidden = !n; b.textContent = n; } pintaBadgeC();
+  for (const [k, p] of [['aprobar', 'cta'], ['codigos', 'sol']]) { const e = main.querySelector(`[data-gv="${k}"] span`); if (e) e.textContent = PA[p].length ? `(${PA[p].length})` : ''; }
   document.title = n ? `(${n}) Club Zarco` : 'Club Zarco';
   let t = $('#toast');
   const nuevas = pend.filter(x => !vistas.has(x.k));
-  const aqui = S.tab === 'solicitudes';
+  const aqui = S.tab === 'gestion' && ['aprobar', 'codigos'].includes(S.gv || 'aprobar');
   if (!nuevas.length || aqui) { if (aqui) pend.forEach(x => vistas.add(x.k)); if (t) t.remove(); return; }
+  $('#pista')?.remove();
   if (!t) { t = document.createElement('div'); t.id = 'toast'; t.setAttribute('role', 'status'); document.body.append(t); }
   const una = nuevas.length === 1;
   t.innerHTML = `<span>${I.admin}</span><p><b>${una ? nuevas[0].t : `${nuevas.length} solicitudes por revisar`}</b>${una ? esc(nuevas[0].d) : 'Hay personas esperando tu respuesta'}</p><button class="btn" id="t-ver">Ver</button><button class="t-x" id="t-x" aria-label="Cerrar aviso">×</button>`;
-  $('#t-ver').onclick = () => { S.tab = 'solicitudes'; S.solVista = nuevas[0].vista; S.filtroSol = 'pendiente'; S.filtroCta = 'aprobar'; S.chat = null; S.editando = false; t.remove(); pintar(); };
+  $('#t-ver').onclick = () => { S.tab = 'gestion'; S.gv = nuevas[0].vista === 'cuentas' ? 'aprobar' : 'codigos'; S.filtroSol = 'pendiente'; S.filtroCta = 'aprobar'; S.chat = null; S.editando = false; t.remove(); pintar(); };
   $('#t-x').onclick = () => { pend.forEach(x => vistas.add(x.k)); t.remove(); };
+}
+
+// ---------- Pistas la primera vez ----------
+// Una por pantalla, solo para monitores. Al pulsar «Entendido» no vuelve a salir en ese móvil (la campana deja verlas otra vez).
+const PISTAS = {
+  plan: ['El plan del viernes', 'Pulsa «Editar el plan» para cambiarlo: al guardarlo les llega un aviso a todos. Debajo ves quién va, quién no y quién no ha respondido, y puedes decir si vienes tú.'],
+  familias: ['Chats con familias', 'Para que entre una familia, abre el chat → «Ver códigos» → crea un código y mándaselo. Cada código vale para una sola persona: el padre y la madre necesitan uno cada uno.'],
+  privados: ['Mensajes privados', 'Aquí escribes a una familia a solas. Lo ve esa familia, tú y el administrador (los coordinadores no). No hay privados con alumnos.'],
+  precep: ['Tus preceptuados', 'Elige a tus alumnos, marca cada mes si ya habéis tenido la preceptuación y apunta de qué habéis hablado. Las notas solo las ves tú; el administrador y los coordinadores solo ven la tabla de meses.'],
+  gestion: ['Gestión', 'Arriba eliges qué ver. En «Por aprobar» están las cuentas nuevas: antes de aprobar, comprueba que conoces a la persona y, si dudas, llama al teléfono que ha puesto.'],
+};
+const pistaVista = k => { try { return !!localStorage.getItem('zarco-pista-' + k); } catch { return true; } };
+function pista() {
+  $('#pista')?.remove();
+  const k = S.tab, p = PISTAS[k];
+  if (!p || S.yo?.rol !== 'monitor' || S.chat || S.editando || pistaVista(k) || $('#toast')) return;
+  const d = document.createElement('div'); d.id = 'pista'; d.setAttribute('role', 'status');
+  d.innerHTML = `<p><b>💡 ${p[0]}</b>${p[1]}</p><button class="btn" id="pista-ok">Entendido</button>`;
+  d.querySelector('#pista-ok').onclick = () => { lsP('zarco-pista-' + k, '1'); d.remove(); };
+  document.body.append(d);
 }
 
 nav.onclick = e => { const b = e.target.closest('[data-tab]'); if (!b) return; if (S.tab !== b.dataset.tab) sonar('pestana'); S.tab = b.dataset.tab; S.chat = null; S.editando = false; pintar(); };
@@ -2450,8 +2475,8 @@ function vPrecep() {
 // ---------- Estadísticas (administrador) ----------
 // Salen de lo que confirman los padres en cada plan (Va / No va) y del historial de planes.
 function vEstadisticas() {
-  main.innerHTML = `<section class="seccion"><h1>Estadísticas</h1><p>Según lo que confirman las familias en cada plan.</p>${pestanasAdmin()}</section><div id="st" class="stats"><p class="ayuda" style="padding:0 20px">Cargando…</p></div>`;
-  montarPestanasAdmin();
+  main.innerHTML = `<section class="seccion"><h1>Estadísticas</h1><p>Según lo que confirman las familias en cada plan.</p>${pestanasG()}</section><div id="st" class="stats"><p class="ayuda" style="padding:0 20px">Cargando…</p></div>`;
+  montarPestanasG();
   let datos = null, ninos = null;
   const pinta = () => {
     const el = $('#st'); if (!el || !datos || !ninos) return;
@@ -2513,15 +2538,24 @@ function confirmar(texto, boton, accion) {
 }
 
 const ESTADOS = { pendiente: 'Pendientes', atendida: 'Con código', descartada: 'Descartadas', '': 'Todas' };
-const pestanasSol = () => `<div class="filtros sub-admin" role="tablist">${[['cuentas', 'Cuentas', 'cta'], ['codigos', 'Códigos de monitor', 'sol']].map(([k, n, p]) => `<button role="tab" data-sv="${k}" aria-selected="${(S.solVista || 'cuentas') === k}" class="${(S.solVista || 'cuentas') === k ? 'on' : ''}">${n} <span>${PA[p].length ? `(${PA[p].length})` : ''}</span></button>`).join('')}</div>`;
-const montarPestanasSol = () => main.querySelectorAll('[data-sv]').forEach(b => b.onclick = () => { S.solVista = b.dataset.sv; pintar(); });
+// ---------- Gestión (administrador y coordinadores): una pestaña con todo lo que antes eran Solicitudes y Admin ----------
+const GV = () => [['aprobar', 'Por aprobar', 'cta'], ['codigos', 'Códigos de monitor', 'sol'], ['personas', 'Personas'], ['stats', 'Estadísticas'], ...(S.yo.admin ? [['copia', 'Copia']] : [])];
+const pestanasG = () => `<div class="filtros sub-admin" role="tablist">${GV().map(([k, n, p]) => `<button role="tab" data-gv="${k}" aria-selected="${(S.gv || 'aprobar') === k}" class="${(S.gv || 'aprobar') === k ? 'on' : ''}">${n}${p ? ` <span>${PA[p].length ? `(${PA[p].length})` : ''}</span>` : ''}${k === 'copia' && tocaCopia() ? ' ⚠️' : ''}</button>`).join('')}</div>`;
+const montarPestanasG = () => main.querySelectorAll('[data-gv]').forEach(b => b.onclick = () => { S.gv = b.dataset.gv; pintar(); main.scrollTop = 0; });
+function vGestion() {
+  const v = GV().some(x => x[0] === S.gv) ? S.gv : (S.gv = 'aprobar');
+  if (v === 'aprobar' || v === 'codigos') { S.solVista = v === 'aprobar' ? 'cuentas' : 'codigos'; return vSolicitudes(); }
+  S.adminVista = v === 'personas' ? 'cuentas' : v; vAdmin();
+}
+// El número de lo que hay por revisar manda; si no hay nada, el «!» de la copia de seguridad.
+const pintaBadgeC = () => { const c = $('#badge-c'); if (c) c.hidden = !S.yo?.admin || !tocaCopia() || !$('#badge')?.hidden; };
 // Cuentas de familias y alumnos: solo el administrador las aprueba o las rechaza, y es él quien pone los hijos a cada familia.
-const FILTROS_CTA = { aprobar: 'Por aprobar', rechazadas: 'Rechazadas', repasar: 'Por repasar' };
+const FILTROS_CTA = { aprobar: 'Pendientes', rechazadas: 'Rechazadas', repasar: 'Por repasar' };
 function vCuentas() {
   S.filtroCta ||= 'aprobar';
-  main.innerHTML = `<section class="seccion"><h1>Solicitudes</h1><p>Las familias y los alumnos no ven nada del club hasta que apruebas su cuenta.</p>${pestanasSol()}
+  main.innerHTML = `<section class="seccion"><h1>Por aprobar</h1><p>Las familias y los alumnos no ven nada del club hasta que apruebas su cuenta.</p>${pestanasG()}
       <div class="filtros" id="cf">${Object.entries(FILTROS_CTA).map(([k, n]) => `<button data-f="${k}">${n} <span></span></button>`).join('')}</div><p class="ayuda" id="c-ay"></p></section><div id="c-lst"></div>`;
-  montarPestanasSol();
+  montarPestanasG();
   let us = [], ninos = new Map(), listo = false; const elec = {};
   const de = { aprobar: u => (u.pendiente || (u.hijosPide || []).length) && !u.rechazado, rechazadas: u => u.rechazado, repasar: u => ['padre', 'alumno'].includes(u.rol) && !u.pendiente && !u.aprobado && !u.bloqueado };
   // Qué niño se propone para cada nombre que ha escrito la familia: el que se llama igual o el que tiene el mismo nombre y primer apellido.
@@ -2565,7 +2599,7 @@ function vCuentas() {
     const b = e.target.closest('[data-ap],[data-re],[data-ok],[data-bloq],[data-del]'); if (!b) return;
     const d = b.dataset, u = us.find(x => x.id === (d.ap || d.re || d.ok || d.bloq || d.del)); if (!u) return;
     if (d.ok) return B.repasarCuenta(u.id).catch(x => alertar(msgErr(x)));
-    if (d.bloq) return confirmar(`${u.nombre} no podrá ver nada ni escribir en ningún chat hasta que lo desbloquees en Admin.`, 'Bloquear', () => B.cambiarUsuario(u.id, { bloqueado: true }));
+    if (d.bloq) return confirmar(`${u.nombre} no podrá ver nada ni escribir en ningún chat hasta que lo desbloquees en Gestión → Personas.`, 'Bloquear', () => B.cambiarUsuario(u.id, { bloqueado: true }));
     if (d.del) return confirmar(`Se eliminará el perfil de ${u.nombre}. No podrá entrar en la app.`, 'Eliminar', () => B.borrarUsuario(u.id));
     if (d.re) return u.pendiente ? confirmar(`${u.nombre} no podrá ver nada del club. La cuenta pasará a Rechazadas, por si te equivocas.`, 'Rechazar', () => B.rechazarCuenta(u.id))
       : confirmar(`No se le añadirá a ${u.hijosPide.join(', ')}. ${u.nombre} seguirá usando la app como hasta ahora.`, 'Rechazar', () => B.aprobarCuenta(u, u.hijos || []));
@@ -2577,10 +2611,10 @@ function vCuentas() {
 function vSolicitudes() {
   if ((S.solVista || 'cuentas') === 'cuentas') return vCuentas();
   S.filtroSol ??= 'pendiente';
-  main.innerHTML = `<section class="seccion"><h1>Solicitudes</h1><p>Personas que han pedido un código de monitor. Se quedan guardadas aquí aunque las atiendas o descartes.</p>${pestanasSol()}
+  main.innerHTML = `<section class="seccion"><h1>Códigos de monitor</h1><p>Personas que han pedido un código de monitor. Se quedan guardadas aquí aunque las atiendas o descartes.</p>${pestanasG()}
       <div class="filtros" id="sf">${Object.entries(ESTADOS).map(([k, n]) => `<button data-f="${k}" class="${S.filtroSol === k ? 'on' : ''}">${n} <span data-n="${k}"></span></button>`).join('')}</div></section>
     <div id="sol-lst"></div>`;
-  montarPestanasSol();
+  montarPestanasG();
   let todas = [], codigos = {};
   const sol = $('#sol-lst');
   const pinta = () => {
@@ -2608,14 +2642,12 @@ function vSolicitudes() {
     if (d.crea) return confirmar(`Se creará un código de un solo uso para ${x.nombre}. Después podrás mandárselo por correo o WhatsApp.`, 'Crear código', () => B.atenderSolicitud(x.id, 'MON-' + nuevoCodigo(), x.nombre));
     if (d.descarta) return confirmar(`La solicitud de ${x.nombre} pasará a Descartadas sin crear ningún código. Podrás recuperarla.`, 'Descartar', () => B.estadoSolicitud(x.id, 'descartada'));
     if (d.reabre) return B.estadoSolicitud(x.id, 'pendiente').catch(z => alertar(msgErr(z)));
-    confirmar(`Se borrará del historial la solicitud de ${x.nombre}. Esto no se puede deshacer.${x.codigo && !codigos[x.codigo]?.usadoPor ? ' Su código sigue valiendo: bórralo en Admin si ya no lo quieres.' : ''}`, 'Borrar', () => B.borrarSolicitud(x.id));
+    confirmar(`Se borrará del historial la solicitud de ${x.nombre}. Esto no se puede deshacer.${x.codigo && !codigos[x.codigo]?.usadoPor ? ' Su código sigue valiendo: bórralo en Gestión → Personas si ya no lo quieres.' : ''}`, 'Borrar', () => B.borrarSolicitud(x.id));
   };
   escuchar(B.oirSolicitudes(xs => { todas = xs; pinta(); }));
   escuchar(B.oirCodigosMonitor(cs => { codigos = Object.fromEntries(cs.map(c => [c.id, c])); pinta(); }));
 }
 
-const pestanasAdmin = () => `<div class="filtros sub-admin" role="tablist">${[['cuentas', 'Cuentas'], ['stats', 'Estadísticas'], ...(S.yo.admin ? [['copia', 'Copia']] : [])].map(([k, n]) => `<button role="tab" data-av="${k}" aria-selected="${(S.adminVista || 'cuentas') === k}" class="${(S.adminVista || 'cuentas') === k ? 'on' : ''}">${n}</button>`).join('')}</div>`;
-function montarPestanasAdmin() { main.querySelectorAll('[data-av]').forEach(b => b.onclick = () => { S.adminVista = b.dataset.av; pintar(); }); }
 // ---------- Copia de seguridad (solo el administrador) ----------
 // Un archivo con las cuentas, planes, asistencias, grupos y tabla de preceptuados. Sin privados, notas ni contraseñas.
 // En el ordenador (Chrome o Edge) se elige la carpeta y el navegador la recuerda; en el móvil va a Descargas.
@@ -2657,7 +2689,7 @@ function loQueFalta(cop, act) {
 }
 function vCopia() {
   const pc = 'showSaveFilePicker' in window;
-  main.innerHTML = `<section class="seccion"><h1>Copia de seguridad</h1><p>Por si se borra algo por error. Solo la puedes hacer tú.</p>${pestanasAdmin()}</section>
+  main.innerHTML = `<section class="seccion"><h1>Copia de seguridad</h1><p>Por si se borra algo por error. Solo la puedes hacer tú.</p>${pestanasG()}</section>
     <div class="caja"><h2 style="font-size:20px;margin-bottom:4px">Guardar una copia</h2><p class="ayuda" id="cp-ult" style="margin:0 0 10px">${txtCopia()}</p>
       <p class="ayuda" style="margin:0 0 12px">Guarda las cuentas, los planes, las asistencias, los grupos y la tabla de preceptuados. No lleva contraseñas, mensajes privados ni notas.</p>
       <button class="btn ancho" id="cp-ok">Guardar copia</button><p class="error" id="cp-err" role="alert"></p>
@@ -2666,7 +2698,7 @@ function vCopia() {
     <div class="caja"><h2 style="font-size:20px;margin-bottom:4px">Recuperar algo borrado</h2><p class="ayuda" style="margin:0 0 12px">Elige una copia y verás qué falta ahora. No se cambia nada hasta que lo marques, y lo que ya existe no se toca.</p>
       <label class="btn claro ancho" for="cp-f" style="margin:0;display:flex;align-items:center;justify-content:center">Elegir una copia</label><input type="file" id="cp-f" accept=".json,application/json" style="position:absolute;opacity:0;width:1px;height:1px;padding:0;min-height:0">
       <p class="error" id="cr-err" role="alert"></p></div><div id="cr"></div>`;
-  montarPestanasAdmin();
+  montarPestanasG();
   const ok = $('#cp-ok'), err = $('#cp-err'), er2 = $('#cr-err');
   ok.onclick = async () => {
     err.textContent = '';
@@ -2719,17 +2751,16 @@ function vAdmin() {
   if (S.adminVista === 'stats') return vEstadisticas();
   if (S.adminVista === 'copia' && S.yo.admin) return vCopia();
   S.filtro ||= { q: '', rol: '' };
-  main.innerHTML = `<section class="seccion"><h1>Administración</h1><p>${S.yo.admin ? 'Control total del club: cuentas, roles, bloqueos, coordinadores y códigos de monitor.' : 'Como coordinador llevas las cuentas, los bloqueos y los códigos de monitor. La cuenta del administrador y las de otros coordinadores solo las cambia el administrador.'}</p>${pestanasAdmin()}</section>
-    <section class="seccion" style="padding-top:6px"><h2>Personas</h2></section>
-    <div class="caja"><label for="a-q" style="margin-top:0">Buscar personas</label>
+  main.innerHTML = `<section class="seccion"><h1>Personas</h1><p>${S.yo.admin ? 'Control total del club: cuentas, roles, bloqueos, coordinadores y códigos de monitor.' : 'Como coordinador llevas las cuentas, los bloqueos y los códigos de monitor. La cuenta del administrador y las de otros coordinadores solo las cambia el administrador.'}</p>${pestanasG()}</section>
+        <div class="caja"><label for="a-q" style="margin-top:0">Buscar personas</label>
       <input id="a-q" placeholder="Nombre o correo" value="${esc(S.filtro.q)}">
       <div class="filtros" id="a-rol">${[['', 'Todos'], ['monitor', 'Monitores'], ['coord', 'Coordinadores'], ['padre', 'Familias'], ['alumno', 'Alumnos'], ['bloq', 'Bloqueados']].map(([k, n]) => `<button data-f="${k}" class="${S.filtro.rol === k ? 'on' : ''}">${n}</button>`).join('')}</div></div>
     <div id="a-cuenta" class="cuenta"></div>
     <ul class="usuarios" id="a-lst"></ul>
-    <section class="seccion"><h2>Códigos de monitor</h2><p>Cada código sirve para crear una sola cuenta de monitor. Puedes crear uno a mano o desde la pestaña Solicitudes.</p></section>
+    <section class="seccion"><h2>Códigos de monitor</h2><p>Cada código sirve para crear una sola cuenta de monitor. Puedes crear uno a mano o desde «Códigos de monitor», donde están los que los piden.</p></section>
     <div class="caja"><form id="f-cm" novalidate><input id="cm-txt" maxlength="20" autocomplete="off" placeholder="Ej. ZARCO2026" style="text-transform:uppercase"><button class="btn">Añadir</button><button type="button" class="btn claro" id="cm-gen">Generar</button><p class="error" id="cm-err" role="alert" style="flex-basis:100%"></p></form>
       <div class="codigos" id="cm-lst"></div></div>`;
-  montarPestanasAdmin();
+  montarPestanasG();
   let usuarios = [];
   const esCoord = u => u.id !== B.adminUid && gestiona(u), intocable = u => u.id === S.yo.uid || u.id === B.adminUid || (esCoord(u) && !S.yo.admin);
   const pinta = () => {
@@ -2763,7 +2794,7 @@ function vAdmin() {
       u.bloqueado ? 'Desbloquear' : 'Bloquear', () => B.cambiarUsuario(u.id, { bloqueado: !u.bloqueado }));
     confirmar(`Se eliminará el perfil de ${u.nombre}. No podrá entrar en la app. Sus mensajes se quedan en los chats.`, 'Eliminar', () => B.borrarUsuario(u.id));
   };
-  // Las pendientes y las rechazadas están en Solicitudes.
+  // Las pendientes y las rechazadas están en Gestión → Por aprobar.
   escuchar(B.oirUsuarios(us => { usuarios = us.filter(u => !u.pendiente); pinta(); }));
   $('#cm-gen').onclick = () => { $('#cm-txt').value = 'MON-' + nuevoCodigo(); };
   $('#f-cm').onsubmit = async e => {
@@ -2822,7 +2853,7 @@ if ('serviceWorker' in navigator && isSecureContext) {
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (!recargada && navigator.serviceWorker.controller) { recargada = true; location.reload(); } });
 }
 // Comprueba si hay una versión publicada más nueva que la abierta (al abrir y al volver a la app) y, si la hay, recarga.
-const VERSION_APP = '2026-12-20-1';
+const VERSION_APP = '2026-12-21-1';
 async function mirarVersion() {
   try {
     const v = (await fetch('version.json', { cache: 'no-store' }).then(r => r.json())).v;
@@ -2909,9 +2940,11 @@ function verAvisos() {
         : p === 'no' ? 'Este navegador no permite avisos.' : 'Desactivados. Actívalos para que te llegue un aviso ' + queAvisa()}</p>
       <p class="ayuda">Los avisos son de cada dispositivo: actívalos en cada móvil donde quieras recibirlos. Pueden tardar unos minutos en llegar.</p>
       <div class="son-fila"><div><b>Sonidos de la app</b><small>Al enviar, al marcar «Va»… Solo con la app abierta.</small></div><button class="interr" id="av-son" role="switch" aria-checked="${sonidosOn()}" aria-label="Sonidos de la app"><i></i></button></div>
+      ${S.yo?.rol === 'monitor' ? '<button class="enlace" id="av-pistas" style="margin:4px 0 0">Volver a ver los consejos de cada pantalla</button>' : ''}
       <div class="botones">${on ? '<button class="btn claro" id="av-off">Desactivar</button>' : p !== 'denied' && p !== 'no' && !ios ? '<button class="btn" id="av-on">Activar avisos</button>' : ''}<button class="btn claro" id="av-x">Cerrar</button></div></div>`;
     d.querySelector('#av-son').onclick = e => { const on = !sonidosOn(); lsP('zarco-sonidos', on ? '' : 'off'); e.currentTarget.setAttribute('aria-checked', on); if (on) sonar('va'); };
     d.querySelector('#av-x').onclick = () => d.remove();
+    const pv = d.querySelector('#av-pistas'); if (pv) pv.onclick = () => { Object.keys(PISTAS).forEach(k => lsP('zarco-pista-' + k, '')); d.remove(); pista(); };
     const on1 = d.querySelector('#av-on'); if (on1) on1.onclick = async () => { on1.disabled = true; const r = await activarAvisos(); avisoResultado(r); $('#t-avisos')?.remove(); pinta(); pintaGuia(); };
     const off = d.querySelector('#av-off'); if (off) off.onclick = async () => { off.disabled = true; await desactivarAvisos(); pinta(); };
   };
